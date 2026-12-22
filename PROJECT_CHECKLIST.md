@@ -1,0 +1,92 @@
+# Project Checklist
+
+Only mark a task complete after it has actually been completed and verified. Later phases remain unchecked until separately implemented and verified. The current scope is Phase 1 only.
+
+## 1. Project Setup & Planning
+
+- [x] Inspect the opened workspace and record existing files.
+- [x] Confirm Git is initialized; preserve existing Git metadata and do not change remotes.
+- [x] Add and verify `.gitignore` rules for dependencies, environment files, logs, build outputs and generated files.
+- [x] Configure npm workspaces and JavaScript-only React/Vite and Express packages.
+- [x] Build the minimal frontend production bundle.
+- [x] Reuse the existing project backend and verify the exact `GET /api/health` response.
+- [x] Add safe environment example(s); verify real `.env` files are ignored.
+- [x] Document the mandatory API contract and mark unspecified shapes as TBD.
+- [x] Document architecture, setup, and all 14 frontend pages.
+- [x] Review the security boundaries and JavaScript-only project rules.
+- [x] Run Phase 1 dependency, build, health-check, and workspace verification; record actual results in the handoff.
+- [x] Keep Phase 2 and later unchecked until implemented and verified.
+
+## 2. Backend & Authentication
+
+- [ ] Create and test signup/login endpoints with the exact required paths and response keys.
+- [ ] Hash passwords with bcrypt; never return or log hashes.
+- [ ] Sign JWTs server-side and validate signatures/expiry on protected routes.
+- [ ] Use `Authorization: Bearer <token>` for protected API requests.
+- [ ] Enforce fan/admin roles on the server.
+- [ ] Confirm unresolved user fields, JWT policy, errors, and auth rules before implementation.
+
+## 3. Match APIs
+
+- [ ] Confirm match listing and match-detail data shapes with the competition/source.
+- [ ] Implement `GET /api/matches` without changing the contract.
+- [ ] Implement `GET /api/matches/:id/balls?since=<seq>` returning all events with greater `seq`.
+- [ ] Validate path/query inputs and test the required response structure.
+
+## 4. Real-Time WebSockets
+
+- [ ] Implement standard `ws` at `/ws?matchId=<id>&since=<seq>`; do not use Socket.IO.
+- [ ] Confirm any unspecified message envelope before implementation.
+- [ ] Send JSON ball events with type `"ball"` and increasing integer `seq`.
+- [ ] Replay missed events on reconnect with no replay/live gap.
+- [ ] Verify sequence ordering, reconnect behavior and duplicate/loss handling.
+
+## 5. Predictions & Leaderboard
+
+- [ ] Implement prediction POST with exact request fields.
+- [ ] Preserve only the exact allowed buckets: `"0-5"`, `"6-10"`, `"11+"`.
+- [ ] Confirm eligibility, duplicate-submission and response rules.
+- [ ] Implement leaderboard GET after its response schema is agreed.
+- [ ] Test validation, scoring and leaderboard ordering.
+
+## 6. Chat & AI Integration
+
+- [ ] Confirm chat history and realtime delivery contracts.
+- [ ] Implement match chat POST with `{ "text": "..." }`.
+- [ ] Implement and test moderation behavior/feedback once its contract is defined.
+- [ ] Implement AI assistant POST with `{ "question": "..." }` and `{ "answer": "..." }`.
+- [ ] Keep Gemini credentials server-side; test safe provider failure and rate limits.
+- [ ] Confirm and implement an approved source/protocol for AI commentary.
+
+## 7. Admin Dashboard & Match Simulation
+
+- [ ] Confirm simulation request and response shapes.
+- [ ] Enforce administrator authorization server-side for simulation POST.
+- [ ] Implement match management and simulation status from confirmed API data.
+- [ ] Test denied fan access and permitted admin access.
+
+## 8. Complete Frontend Development
+
+- [ ] Implement all 14 pages described in `docs/FRONTEND_PLAN.md`.
+- [ ] Build reusable, accessible components and responsive layouts.
+- [ ] Add loading, empty and error states to every data-driven page.
+- [ ] Add auth/admin route guards without treating them as server authorization.
+- [ ] Verify mobile and desktop presentation.
+
+## 9. Frontend-Backend Integration
+
+- [ ] Integrate frontend API services with the confirmed backend contract.
+- [ ] Handle auth state and tokens without exposing them in UI, URLs or logs.
+- [ ] Integrate ball history and reconnecting WebSocket updates.
+- [ ] Integrate predictions, leaderboard, chat and AI where contract details are settled.
+- [ ] Verify end-to-end workflows and safe error behavior.
+
+## 10. Testing, Documentation & Deployment
+
+- [ ] Add/run backend tests with Jest and Supertest.
+- [ ] Add/run standard WebSocket protocol and reconnect tests.
+- [ ] Add/run relevant frontend tests and accessibility checks.
+- [ ] Update documentation and checklist from verified behavior only.
+- [ ] Review dependency/security configuration and secret handling.
+- [ ] Configure deployment only after separately approved deployment work.
+- [ ] Verify production build and deployment environment without exposing secrets.

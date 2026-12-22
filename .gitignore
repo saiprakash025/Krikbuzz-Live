@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Environment files. Ignore every .env.* name except the safe .env.example template.
+.env
+.env.
+.env.[!e]*
+.env.e
+.env.e[!x]*
+.env.ex
+.env.ex[!a]*
+.env.exa
+.env.exa[!m]*
+.env.exam
+.env.exam[!p]*
+.env.examp
+.env.examp[!l]*
+.env.exampl
+.env.exampl[!e]*
+.env.example?*
+
+# Build output
+dist/
+build/
+coverage/
+
+# Logs and package-manager debug files
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Local/editor/OS files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# Test and tool caches
+.vite/
+.cache/
