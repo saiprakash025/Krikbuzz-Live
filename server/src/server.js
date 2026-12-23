@@ -1,8 +1,28 @@
-import "dotenv/config";
-import app from "./app.js";
+import readEnvironment from "./config/env.js";
+import { connectDatabase, disconnectDatabase } from "./config/database.js";
+import { createApp } from "./app.js";
 
-const port = Number(process.env.PORT) || 3000;
+async function startServer() {
+  try {
+    const config = readEnvironment();
+    await connectDatabase(config.mongoUri);
 
-app.listen(port, () => {
-  console.log(`KRiKBUZZ LIVE server listening on port ${port}`);
-});
+    const app = createApp(config);
+    app.listen(config.port, () => {
+      console.log(`KRiKBUZZ LIVE server listening on port ${config.port}`);
+    });
+
+    const shutdown = async () => {
+      await disconnectDatabase();
+      process.exit(0);
+    };
+
+    process.on("SIGINT", shutdown);
+    process.on("SIGTERM", shutdown);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "Server startup failed");
+    process.exitCode = 1;
+  }
+}
+
+startServer();

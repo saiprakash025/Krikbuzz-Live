@@ -1,12 +1,20 @@
 import express from "express";
+import authRoutes from "./routes/auth.routes.js";
+import errorMiddleware from "./middleware/error.middleware.js";
 
-const app = express();
+export function createApp(config) {
+  const app = express();
 
-app.disable("x-powered-by");
-app.use(express.json({ limit: "100kb" }));
+  app.disable("x-powered-by");
+  app.locals.config = config;
+  app.use(express.json({ limit: "100kb" }));
 
-app.get("/api/health", (_request, response) => {
-  response.json({ status: "ok" });
-});
+  app.get("/api/health", (_request, response) => {
+    response.json({ status: "ok" });
+  });
 
-export default app;
+  app.use("/api/auth", authRoutes);
+  app.use(errorMiddleware);
+
+  return app;
+}
