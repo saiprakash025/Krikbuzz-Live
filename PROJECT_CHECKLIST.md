@@ -33,13 +33,14 @@ Only mark a task complete after it has actually been completed and verified. Lat
 - [x] Implement `GET /api/matches/:id/balls?since=<seq>` returning all events with greater `seq`.
 - [x] Validate path/query inputs and test the required response structure.
 
-## 4. Real-Time WebSockets — NOT STARTED
+## 4. Real-Time WebSockets — COMPLETED
 
-- [ ] Implement standard `ws` at `/ws?matchId=<id>&since=<seq>`; do not use Socket.IO.
-- [ ] Confirm any unspecified message envelope before implementation.
-- [ ] Send JSON ball events with type `"ball"` and increasing integer `seq`.
-- [ ] Replay missed events on reconnect with no replay/live gap.
-- [ ] Verify sequence ordering, reconnect behavior and duplicate/loss handling.
+- [x] Implement standard `ws` at `/ws?matchId=<id>&since=<seq>`; do not use Socket.IO.
+- [x] Confirm the application-selected message envelope without presenting it as competition-mandated.
+- [x] Send JSON ball events with type `"ball"` and top-level `seq` equal to the existing BallEvent DTO sequence.
+- [x] Replay missed events on reconnect with a race-safe replay/live handoff and MongoDB gap reconciliation.
+- [x] Verify sequence ordering, reconnect behavior and duplicate/loss handling with the focused WebSocket integration suite.
+- [x] Verify the complete backend suite and frontend production build.
 
 ## 5. Predictions & Leaderboard — NOT STARTED
 

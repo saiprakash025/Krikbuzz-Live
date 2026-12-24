@@ -2,13 +2,14 @@
 
 KRiKBUZZ LIVE (`krickbuzz-live`) is a mobile-first cricket web application project. Its planned product features include live scores, ball-by-ball updates, over predictions, fan chat, AI assistance/commentary, and an administrator match simulator.
 
-> **Current status:** Phases 1–3 are complete. The Express backend implements health, signup/login, match listing, and ball history with MongoDB persistence. The React/Vite client remains a starter shell; WebSockets, predictions, chat, AI, and administration are not implemented.
+> **Current status:** Phases 1–4 are complete. The Express backend implements health, signup/login, match listing, ball history, and public per-match WebSocket ball updates with MongoDB persistence. The React/Vite client remains a starter shell; predictions, chat, AI, and administration are not implemented.
 
 ## Technology
 
 - **Client:** React, Vite, JavaScript/JSX, Tailwind CSS, React Router, Axios, Lucide React
 - **Server:** Node.js, Express, Mongoose, JWT authentication, bcrypt, JavaScript
-- **Later phases:** Standard WebSocket with `ws`, predictions, chat, and server-side Google Gemini integration
+- **Real-time communication:** Standard WebSocket with `ws`
+- **Later phases:** Predictions, chat, and server-side Google Gemini integration
 
 ## Requirements
 
@@ -76,7 +77,7 @@ npm run start:server
 
 The competition API names, methods, explicit request fields, response shapes, WebSocket requirements, and prediction buckets are documented in [docs/API_CONTRACT.md](./docs/API_CONTRACT.md). Unspecified response or protocol details are explicitly marked TBD and must not be guessed as competition requirements.
 
-The backend currently implements `GET /api/health`, signup/login, `GET /api/matches`, and `GET /api/matches/:id/balls`. Match reads are public; signup/login use bearer JWT authentication for protected routes. The client shell is not yet integrated with these APIs. See [PROJECT_CHECKLIST.md](./PROJECT_CHECKLIST.md) for the phase boundary and future work.
+The backend implements `GET /api/health`, signup/login, `GET /api/matches`, `GET /api/matches/:id/balls`, and the Phase 4 `/ws?matchId=<id>&since=<seq>` ball-event stream. Match reads and WebSocket connections are public; signup/login use bearer JWT authentication for protected routes. WebSocket messages use the existing BallEvent DTO in the project-selected `{ "type": "ball", "seq": 1, "ball": {} }` envelope. Live fan-out is limited to the current server process; missed events are recovered from MongoDB history on reconnect. The client shell is not yet integrated with these APIs. See [PROJECT_CHECKLIST.md](./PROJECT_CHECKLIST.md) for phase status and future work.
 
 ## Secret handling
 

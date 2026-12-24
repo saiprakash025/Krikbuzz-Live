@@ -2,7 +2,7 @@
 
 ## Implemented backend scope
 
-This is a JavaScript-only npm monorepo. The initial Phase 1 foundation has been extended with the Phase 2 backend authentication work and the Phase 3 match listing and ball-history APIs. The frontend remains a Vite/React application shell. WebSockets, predictions, chat, AI, and administration remain future phases and are not represented as working functionality.
+This is a JavaScript-only npm monorepo. The Phase 1 foundation has been extended with Phase 2 backend authentication, Phase 3 match listing and ball-history APIs, and the verified Phase 4 WebSocket ball stream. The frontend remains a Vite/React application shell. Predictions, chat, AI, and administration remain future phases and are not represented as working functionality.
 
 ## System overview
 
@@ -10,10 +10,10 @@ This is a JavaScript-only npm monorepo. The initial Phase 1 foundation has been 
 Browser
   └── React + Vite client (client/)
         └── future HTTP API requests to Express
-              └── Express app (server/)
-                    ├── future route/controller/service layers
-                    ├── future MongoDB/Mongoose data access
-                    ├── future ws events attached to HTTP server
+              └── Express app + Node HTTP server (server/)
+                    ├── health, auth, and match APIs
+                    ├── MongoDB/Mongoose data access
+                    ├── ws upgrade endpoint and process-local event hub
                     └── future server-only Gemini integration
 ```
 
@@ -31,19 +31,24 @@ The frontend and backend are separate npm workspaces. This lets one root `npm in
 ## Server
 
 - `server/src/app.js` constructs the Express app and exposes the health, authentication, and Phase 3 match routes.
-- `server/src/server.js` loads environment variables and starts the HTTP listener.
+- `server/src/server.js` loads environment variables, connects to MongoDB, creates the Node HTTP server, attaches the WebSocket upgrade handler, and manages shutdown.
 - Keeping app construction separate from startup makes later tests easier without opening a listening port.
 - Auth and match features use focused route/controller/service/validator/model modules rather than putting all logic in `server.js`.
 - `GET /api/matches` and `GET /api/matches/:id/balls` are public read endpoints. Their response details and ball payload fields are project implementation decisions; see `API_CONTRACT.md`.
+- The public `/ws?matchId=<id>&since=<seq>` endpoint uses standard `ws` and is attached to the same HTTP server. It does not require JWT authentication.
 
-## Future data, identity, live updates and AI
+## Data, identity, live updates and future AI
 
 - **MongoDB/Mongoose:** The server connects to the application database and persists users, matches, and ball events. Real database credentials belong only in ignored server environment files. Tests use the guarded `krickbuzz_live_test` database only.
 - **Match events:** `Match` stores match name/status and an internal `lastBallSeq` counter. `BallEvent` stores each event separately with a required match reference, sequence, structured data, and creation time. Its unique `{ matchId: 1, seq: 1 }` index prevents duplicate sequences and supports history queries filtered by match and `seq > since`.
 - **Sequence allocation:** The internal append service increments `lastBallSeq` and inserts the corresponding event in one MongoDB transaction. A failed insert rolls back the counter. Same-process appends are queued per match to avoid unnecessary transaction write conflicts; the database transaction/counter remains authoritative across processes. No public event-writing endpoint is part of Phase 3.
+- **Real-time ball delivery:** After the transaction commits, the append service maps the stored event to the same public DTO used by ball history and publishes it through a process-local, match-keyed hub. The WebSocket handler subscribes before loading replay history, buffers concurrent notifications, and sends history before transitioning to live delivery. Per-connection sends are serialized and require the next contiguous sequence. If a notification exposes a gap, the handler queries MongoDB to fill it; it never relies on buffer sorting alone, skips a sequence, sends duplicates, or sends a later sequence before the gap is resolved. The sent cursor advances only after the WebSocket send callback succeeds. An unrecoverable gap or post-upgrade delivery failure closes the connection safely; reconnect replay uses the client’s last received sequence.
+- **WebSocket protocol:** Messages use the project-selected `{ "type": "ball", "seq": <seq>, "ball": <existing BallEvent DTO> }` envelope, with equal top-level and DTO sequence values. An omitted `since` defaults to `0`; malformed parameters are rejected before upgrade with safe HTTP 400/404 responses. This envelope and the public-auth choice are application decisions, not additional competition-mandated requirements.
+- **Deployment boundary:** Live fan-out currently reaches connections on the same Node.js process only. MongoDB history supports replay/reconnect recovery, but cross-process or multi-instance notification distribution is future scalability work and is not implemented. No Redis, broker, or external pub/sub is used.
+- **Shutdown:** The server stops accepting HTTP requests/upgrades, closes WebSocket clients with a going-away close, removes per-connection subscriptions, and disconnects from MongoDB after server connections are closed.
 - **JWT auth:** Signup/login return the required `{ "token": "...", "user": {} }`. Protected requests use `Authorization: Bearer <token>`. Tokens are signed and validated server-side; passwords are bcrypt-hashed; responses use a public user shape without password/hash. Token storage/lifetime/refresh are not yet specified.
 - **Roles:** The server must authorize admin-only simulation. Client-side route protection improves UX but cannot replace server authorization.
-- **WebSocket:** Later attach `ws` to the HTTP server at `/ws`. Implement match subscription and sequence-aware replay/live handoff to meet the exact contract. Do not use Socket.IO. The JSON envelope is not yet defined.
+- **WebSocket:** Phase 4 attaches `ws` to the HTTP server at `/ws`; the verified implementation uses match subscriptions, contiguous replay/live delivery, and the selected message envelope described above. Do not use Socket.IO.
 - **Gemini:** A future reusable AI service runs only on the server; never bundle an API key in client assets.
 
 ## Security boundaries

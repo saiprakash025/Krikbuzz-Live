@@ -1,7 +1,9 @@
 import mongoose from "mongoose";
 import BallEvent from "../models/BallEvent.js";
 import Match from "../models/Match.js";
+import { publishBallEvent } from "../realtime/ballEventHub.js";
 import AppError from "../utils/AppError.js";
+import { toPublicBallEvent } from "../utils/ballEvent.js";
 import { ballDataSchema } from "../validators/match.validators.js";
 
 const publicMatchFields = "_id name status createdAt updatedAt";
@@ -47,10 +49,7 @@ export async function listMatches() {
 }
 
 export async function getBallHistory(matchId, since) {
-  const matchExists = await Match.exists({ _id: matchId });
-  if (!matchExists) {
-    throw new AppError(404, "MATCH_NOT_FOUND", "Match not found");
-  }
+  await assertMatchExists(matchId);
 
   const balls = await BallEvent.find({
     matchId,
@@ -61,14 +60,15 @@ export async function getBallHistory(matchId, since) {
     .lean();
 
   return {
-    balls: balls.map((ball) => ({
-      id: String(ball._id),
-      matchId: String(ball.matchId),
-      seq: ball.seq,
-      data: ball.data,
-      createdAt: ball.createdAt
-    }))
+    balls: balls.map(toPublicBallEvent)
   };
+}
+
+export async function assertMatchExists(matchId) {
+  const matchExists = await Match.exists({ _id: matchId });
+  if (!matchExists) {
+    throw new AppError(404, "MATCH_NOT_FOUND", "Match not found");
+  }
 }
 
 export async function appendBallEvent(matchId, data) {
@@ -125,6 +125,7 @@ export async function appendBallEvent(matchId, data) {
         );
         ballEvent = createdBall;
       });
+      publishBallEvent(toPublicBallEvent(ballEvent));
     } finally {
       await session.endSession();
     }

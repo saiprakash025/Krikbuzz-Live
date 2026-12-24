@@ -132,8 +132,34 @@ This document records the supplied competition contract for `krickbuzz-live`. Pr
   - Support reconnecting clients and replay missed events.
   - Prevent events from being lost during replay-to-live subscription.
   - Preserve sequence ordering.
-- **TBD:** Exact JSON envelope and ball-object placement, sequence origin, missing/invalid cursor behavior, auth requirements, and error/close messages.
-- **Implementation note:** Do not create additional contract message types without approval.
+- **Project protocol choice (not an additional competition requirement):** Each event uses this envelope. `ball` is the existing Phase 3 BallEvent DTO, and the top-level `seq` must equal `ball.seq`.
+
+  ```json
+  {
+    "type": "ball",
+    "seq": 1,
+    "ball": {
+      "id": "...",
+      "matchId": "...",
+      "seq": 1,
+      "data": {
+        "innings": 1,
+        "over": 1,
+        "ball": 1,
+        "runs": 0,
+        "wicket": false
+      },
+      "createdAt": "..."
+    }
+  }
+  ```
+
+- **Project implementation choices (not competition requirements):**
+  - Connections are public and do not require a JWT, consistent with public match listing and ball-history reads.
+  - An omitted `since` defaults to `0`. Only non-negative safe integers are accepted. Negative, decimal, malformed, repeated, and unsafe values, invalid match IDs, and malformed query parameters are rejected with HTTP 400 before upgrade. Valid but nonexistent matches are rejected with HTTP 404. Errors use the server's safe `{ "error": { "code": "...", "message": "..." } }` response shape.
+  - Replay returns events strictly greater than `since`, in contiguous ascending sequence order. The server subscribes before loading history, buffers concurrent notifications, deduplicates overlapping records, and reconciles a sequence gap from MongoDB before sending later events. If a gap cannot be resolved or safe delivery fails after upgrade, the connection closes with a generic failure; reconnecting from the last received sequence recovers from stored history.
+  - Live notification fan-out is process-local. Cross-process and multi-instance distribution require a future shared fan-out mechanism and are not implemented.
+- Do not add application-level JSON message types beyond `"ball"` without an approved contract change.
 
 ### 7. Predictions — mandatory
 
@@ -232,4 +258,4 @@ The 14-page frontend plan includes match detail/scoreboard, chat history and rea
 
 ## Phase 1 history and current implementation
 
-Phase 1 documented this contract and implemented only `GET /api/health`. Phases 2 and 3 have since added authentication, match listing, and ball-history behavior. WebSockets, predictions, leaderboard, chat, AI, and simulation remain unimplemented future-phase functionality.
+Phase 1 documented this contract and implemented only `GET /api/health`. Phases 2 and 3 added authentication, match listing, and ball-history behavior. Phase 4 adds the standard WebSocket ball stream and has been implemented and verified. Predictions, leaderboard, chat, AI, and simulation remain unimplemented future-phase functionality.
