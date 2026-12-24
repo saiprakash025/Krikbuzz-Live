@@ -1,14 +1,14 @@
 # KRiKBUZZ LIVE
 
-KRiKBUZZ LIVE (`krickbuzz-live`) is a planned, mobile-first cricket web application. Its future features include live scores, ball-by-ball updates, over predictions, fan chat, AI assistance/commentary, and an administrator match simulator.
+KRiKBUZZ LIVE (`krickbuzz-live`) is a mobile-first cricket web application project. Its planned product features include live scores, ball-by-ball updates, over predictions, fan chat, AI assistance/commentary, and an administrator match simulator.
 
-> **Current status:** Phase 1 foundation only. This repository currently contains a small React/Vite shell and the Express health check. Match, authentication, database, WebSocket, AI, chat, prediction, and administration features are not implemented.
+> **Current status:** Phases 1–3 are complete. The Express backend implements health, signup/login, match listing, and ball history with MongoDB persistence. The React/Vite client remains a starter shell; WebSockets, predictions, chat, AI, and administration are not implemented.
 
 ## Technology
 
 - **Client:** React, Vite, JavaScript/JSX, Tailwind CSS, React Router, Axios, Lucide React
-- **Server:** Node.js, Express, JavaScript
-- **Later phases:** MongoDB Atlas/Mongoose, JWT authentication, bcrypt, standard WebSocket with `ws`, and server-side Google Gemini integration
+- **Server:** Node.js, Express, Mongoose, JWT authentication, bcrypt, JavaScript
+- **Later phases:** Standard WebSocket with `ws`, predictions, chat, and server-side Google Gemini integration
 
 ## Requirements
 
@@ -23,7 +23,7 @@ From the repository root, install both workspace packages and create the lockfil
 npm install
 ```
 
-No database, AI key, or real credential is needed to run the Phase 1 foundation.
+The backend now connects to MongoDB. Configure its required environment variables using safe local settings; do not use production credentials for tests.
 
 ## Start the frontend
 
@@ -76,10 +76,10 @@ npm run start:server
 
 The competition API names, methods, explicit request fields, response shapes, WebSocket requirements, and prediction buckets are documented in [docs/API_CONTRACT.md](./docs/API_CONTRACT.md). Unspecified response or protocol details are explicitly marked TBD and must not be guessed as competition requirements.
 
-Only `GET /api/health` is implemented in Phase 1. Do not treat the visual shell as a working match product. The next phase requires separate approval; see [PROJECT_CHECKLIST.md](./PROJECT_CHECKLIST.md).
+The backend currently implements `GET /api/health`, signup/login, `GET /api/matches`, and `GET /api/matches/:id/balls`. Match reads are public; signup/login use bearer JWT authentication for protected routes. The client shell is not yet integrated with these APIs. See [PROJECT_CHECKLIST.md](./PROJECT_CHECKLIST.md) for the phase boundary and future work.
 
 ## Secret handling
 
 - Store real local settings in ignored `.env` files; the checked-in `.env.example` contains placeholders only.
 - Do not log, display, commit, place in URLs, or share authentication tokens or credentials.
-- The eventual signup/login API is required to return a JWT only in its `token` response field. The signing secret and password hashes must never be exposed.
+- The signup/login API returns a JWT only in its `token` response field. The signing secret and password hashes must never be exposed.
