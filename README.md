@@ -2,14 +2,14 @@
 
 KRiKBUZZ LIVE (`krickbuzz-live`) is a mobile-first cricket web application project. Its planned product features include live scores, ball-by-ball updates, over predictions, fan chat, AI assistance/commentary, and an administrator match simulator.
 
-> **Current status:** Phases 1–4 are complete. The Express backend implements health, signup/login, match listing, ball history, and public per-match WebSocket ball updates with MongoDB persistence. The React/Vite client remains a starter shell; predictions, chat, AI, and administration are not implemented.
+> **Current status:** Phases 1–5 are complete. The Express backend implements health, signup/login, match listing, ball history, public per-match WebSocket ball updates with MongoDB persistence, prediction submission, and per-match leaderboards. The React/Vite client remains a starter shell; chat, AI, and administration are not implemented.
 
 ## Technology
 
 - **Client:** React, Vite, JavaScript/JSX, Tailwind CSS, React Router, Axios, Lucide React
 - **Server:** Node.js, Express, Mongoose, JWT authentication, bcrypt, JavaScript
 - **Real-time communication:** Standard WebSocket with `ws`
-- **Later phases:** Predictions, chat, and server-side Google Gemini integration
+- **Remaining phases:** Fan chat, administration, and server-side Google Gemini integration
 
 ## Requirements
 

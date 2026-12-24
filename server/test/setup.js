@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
 import BallEvent from "../src/models/BallEvent.js";
 import Match from "../src/models/Match.js";
+import Prediction from "../src/models/Prediction.js";
 import User from "../src/models/User.js";
 
 const testDatabaseName = "krickbuzz_live_test";
@@ -189,7 +190,7 @@ async function initializeTestDatabase() {
     await User.init();
 
     stage = "initializing match and ball indexes";
-    await Promise.all([Match.init(), BallEvent.init()]);
+    await Promise.all([Match.init(), BallEvent.init(), Prediction.init()]);
 
     if (shutdownRequested) {
       throw new Error("Test database setup was cancelled during teardown");

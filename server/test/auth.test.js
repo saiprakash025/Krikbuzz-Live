@@ -31,7 +31,7 @@ beforeAll(async () => {
   await startTestDatabase();
 }, 15000);
 
-afterEach(clearTestDatabase);
+afterEach(clearTestDatabase, 15000);
 
 afterAll(stopTestDatabase, 16000);
 

@@ -96,7 +96,7 @@ export async function appendBallEvent(matchId, data) {
             _id: matchId,
             lastBallSeq: { $lt: Number.MAX_SAFE_INTEGER }
           },
-          { $inc: { lastBallSeq: 1 } },
+          { $inc: { lastBallSeq: 1, predictionCutoffVersion: 1 } },
           {
             returnDocument: "after",
             runValidators: true,

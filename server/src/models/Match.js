@@ -23,6 +23,14 @@ const matchSchema = new mongoose.Schema(
       min: 0,
       select: false,
       validate: Number.isSafeInteger
+    },
+    predictionCutoffVersion: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+      select: false,
+      validate: Number.isSafeInteger
     }
   },
   { timestamps: true }

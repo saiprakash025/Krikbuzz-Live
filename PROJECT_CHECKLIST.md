@@ -42,13 +42,18 @@ Only mark a task complete after it has actually been completed and verified. Lat
 - [x] Verify sequence ordering, reconnect behavior and duplicate/loss handling with the focused WebSocket integration suite.
 - [x] Verify the complete backend suite and frontend production build.
 
-## 5. Predictions & Leaderboard — NOT STARTED
+## 5. Predictions & Leaderboard — COMPLETED
 
-- [ ] Implement prediction POST with exact request fields.
-- [ ] Preserve only the exact allowed buckets: `"0-5"`, `"6-10"`, `"11+"`.
-- [ ] Confirm eligibility, duplicate-submission and response rules.
-- [ ] Implement leaderboard GET after its response schema is agreed.
-- [ ] Test validation, scoring and leaderboard ordering.
+- [x] Implement authenticated prediction POST with the exact request fields; allow fan and admin users.
+- [x] Preserve only the exact allowed buckets: `"0-5"`, `"6-10"`, `"11+"`.
+- [x] Enforce one immutable prediction per user, match, innings and over; reject duplicates and submissions after the target over starts.
+- [x] Protect the prediction cutoff against concurrent ball appends with transactional Match coordination.
+- [x] Implement public leaderboard GET with the agreed response structure.
+- [x] Score only finalized overs from the sum of `BallEvent.data.runs`; do not assume six deliveries complete an over.
+- [x] Keep the unfinished final match over pending because no authoritative completion signal exists.
+- [x] Exclude pending predictions and users without finalized predictions; rank by finalized points using competition ranking and deterministic user-ID display ordering.
+- [x] Test validation, authentication, cutoff/duplicate behavior, transaction races, scoring/finalization and leaderboard ordering.
+- [x] Update the API contract and architecture documentation for verified Phase 5 behavior.
 
 ## 6. Chat & AI Integration — NOT STARTED
 

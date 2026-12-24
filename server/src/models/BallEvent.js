@@ -59,6 +59,10 @@ ballEventSchema.index(
   { matchId: 1, seq: 1 },
   { unique: true, name: "match_seq_unique" }
 );
+ballEventSchema.index(
+  { matchId: 1, "data.innings": 1, "data.over": 1, seq: 1 },
+  { name: "match_innings_over_seq" }
+);
 
 const BallEvent =
   mongoose.models.BallEvent || mongoose.model("BallEvent", ballEventSchema);

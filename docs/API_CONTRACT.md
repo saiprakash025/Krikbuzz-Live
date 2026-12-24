@@ -175,15 +175,54 @@ This document records the supplied competition contract for `krickbuzz-live`. Pr
   ```
 
 - **Allowed `bucket` values (exact):** `"0-5"`, `"6-10"`, `"11+"`.
-- **Success response/authentication:** TBD.
-- **TBD:** Numeric ranges for `innings` and `over`, eligibility window, duplicate/late submissions, errors.
+- **Project implementation decisions:**
+  - Require a valid JWT using `Authorization: Bearer <token>`; both fan and admin users may submit.
+  - Require positive safe-integer `innings` and `over`; do not impose cricket-format-specific upper bounds. Reject unknown body fields and buckets outside the exact allowlist.
+  - Permit one immutable prediction per user, match, innings, and over. Reject a duplicate with HTTP 409.
+  - Reject a prediction if any ball event already exists for that match, innings, and over (HTTP 409).
+  - Return HTTP 201 with this shape:
+
+    ```json
+    {
+      "prediction": {
+        "id": "...",
+        "matchId": "...",
+        "innings": 1,
+        "over": 5,
+        "bucket": "6-10",
+        "createdAt": "..."
+      }
+    }
+    ```
+
+  - Validation errors use HTTP 400; invalid/missing authentication uses HTTP 401; a valid but missing match uses HTTP 404. Errors use the application's safe `{ "error": { "code": "...", "message": "..." } }` envelope. These are project decisions, not competition requirements.
+  - The cutoff check, prediction insert, and a hidden Match coordination counter update occur in a MongoDB transaction. Ball appends update that same counter in their existing transaction, serializing a simultaneous submission and append without changing ball sequence values.
+- **TBD:** The competition does not specify numeric ranges, eligibility, duplicate policy, success response, authentication, or error behavior; the choices above are project decisions.
 
 ### 8. Leaderboard — mandatory
 
 - **Method/path:** `GET /api/matches/:id/leaderboard`
 - **Request:** Match `id` path parameter.
-- **Response/authentication:** TBD.
-- **TBD:** Fields, ordering, tie-breaking, pagination, user-specific position, access rules.
+- **Project implementation decisions:** Public read. HTTP 200 returns the full match leaderboard without pagination:
+
+  ```json
+  {
+    "leaderboard": [
+      {
+        "rank": 1,
+        "user": { "id": "...", "name": "..." },
+        "points": 1,
+        "correctPredictions": 1,
+        "totalPredictions": 1
+      }
+    ]
+  }
+  ```
+
+  `points` and both prediction counts include finalized predictions only. A user appears only after at least one prediction is finalized; users with only pending predictions are excluded. Sort by points descending; equal points share rank using standard competition ranking (`1, 1, 3`). User ID orders tied rows deterministically but does not break rank ties.
+- **Scoring/finalization project decisions:** Sum `BallEvent.data.runs` for the target innings and over. An exact bucket match scores one point; otherwise it scores zero. A later-sequenced event in a higher over of the same innings finalizes the target over. A later-sequenced event in a higher innings finalizes the previous innings' last observed over. Do not assume six deliveries complete an over. The Match model has no authoritative match-completion field or documented status values, so an unfinished final match over remains pending and is excluded from the leaderboard.
+- **Errors:** Invalid match IDs use HTTP 400; a valid but missing match uses HTTP 404. Errors use the application's safe error envelope. These details are project decisions, not competition requirements.
+- **TBD:** The competition does not specify response fields, ordering, tie-breaking, pagination, or access rules; the choices above are project decisions.
 
 ### 9. Match chat — mandatory
 
@@ -250,7 +289,7 @@ This document records the supplied competition contract for `krickbuzz-live`. Pr
 
 ### Unspecified error behavior
 
-The competition text does not define error status codes or a JSON error envelope for endpoints. Do not claim a particular error schema is mandatory. Before business API implementation, confirm whether the competition has an additional error contract; otherwise document the application's chosen error format as an implementation decision.
+The competition text does not define error status codes or a JSON error envelope for endpoints. Do not claim a particular error schema is mandatory. Phase 5 prediction and leaderboard errors use the documented application envelope as an implementation decision. Confirm any additional competition error contract before implementing other business endpoints.
 
 ## Undocumented frontend data needs
 
@@ -258,4 +297,4 @@ The 14-page frontend plan includes match detail/scoreboard, chat history and rea
 
 ## Phase 1 history and current implementation
 
-Phase 1 documented this contract and implemented only `GET /api/health`. Phases 2 and 3 added authentication, match listing, and ball-history behavior. Phase 4 adds the standard WebSocket ball stream and has been implemented and verified. Predictions, leaderboard, chat, AI, and simulation remain unimplemented future-phase functionality.
+Phase 1 documented this contract and implemented only `GET /api/health`. Phases 2 and 3 added authentication, match listing, and ball-history behavior. Phase 4 adds the standard WebSocket ball stream and has been implemented and verified. Phase 5 predictions and the leaderboard are implemented. Chat, AI, and simulation remain unimplemented future-phase functionality.
