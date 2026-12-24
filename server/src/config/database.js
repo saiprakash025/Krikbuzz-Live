@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import BallEvent from "../models/BallEvent.js";
+import Match from "../models/Match.js";
 import User from "../models/User.js";
 
 export async function connectDatabase(mongoUri) {
@@ -7,7 +9,7 @@ export async function connectDatabase(mongoUri) {
     serverSelectionTimeoutMS: 10000
   });
 
-  await User.init();
+  await Promise.all([User.init(), Match.init(), BallEvent.init()]);
   return mongoose.connection;
 }
 

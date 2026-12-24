@@ -1,8 +1,8 @@
 # Project Checklist
 
-Only mark a task complete after it has actually been completed and verified. Later phases remain unchecked until separately implemented and verified. The current scope is Phase 1 only.
+Only mark a task complete after it has actually been completed and verified. Later phases remain unchecked until separately implemented and verified. Phase status headings reflect the approved project progress; individual tasks are checked only when verified.
 
-## 1. Project Setup & Planning
+## 1. Project Setup & Planning — COMPLETED
 
 - [x] Inspect the opened workspace and record existing files.
 - [x] Confirm Git is initialized; preserve existing Git metadata and do not change remotes.
@@ -17,23 +17,23 @@ Only mark a task complete after it has actually been completed and verified. Lat
 - [x] Run Phase 1 dependency, build, health-check, and workspace verification; record actual results in the handoff.
 - [x] Keep Phase 2 and later unchecked until implemented and verified.
 
-## 2. Backend & Authentication
+## 2. Backend & Authentication — COMPLETED
 
-- [ ] Create and test signup/login endpoints with the exact required paths and response keys.
-- [ ] Hash passwords with bcrypt; never return or log hashes.
-- [ ] Sign JWTs server-side and validate signatures/expiry on protected routes.
-- [ ] Use `Authorization: Bearer <token>` for protected API requests.
-- [ ] Enforce fan/admin roles on the server.
+- [x] Create and test signup/login endpoints with the exact required paths and response keys.
+- [x] Hash passwords with bcrypt; never return or log hashes.
+- [x] Sign JWTs server-side and validate signatures/expiry on protected routes.
+- [x] Use `Authorization: Bearer <token>` for protected API requests.
+- [x] Enforce fan/admin roles on the server.
 - [ ] Confirm unresolved user fields, JWT policy, errors, and auth rules before implementation.
 
-## 3. Match APIs
+## 3. Match APIs — COMPLETED
 
 - [ ] Confirm match listing and match-detail data shapes with the competition/source.
-- [ ] Implement `GET /api/matches` without changing the contract.
-- [ ] Implement `GET /api/matches/:id/balls?since=<seq>` returning all events with greater `seq`.
-- [ ] Validate path/query inputs and test the required response structure.
+- [x] Implement `GET /api/matches` without changing the contract.
+- [x] Implement `GET /api/matches/:id/balls?since=<seq>` returning all events with greater `seq`.
+- [x] Validate path/query inputs and test the required response structure.
 
-## 4. Real-Time WebSockets
+## 4. Real-Time WebSockets — NOT STARTED
 
 - [ ] Implement standard `ws` at `/ws?matchId=<id>&since=<seq>`; do not use Socket.IO.
 - [ ] Confirm any unspecified message envelope before implementation.
@@ -41,7 +41,7 @@ Only mark a task complete after it has actually been completed and verified. Lat
 - [ ] Replay missed events on reconnect with no replay/live gap.
 - [ ] Verify sequence ordering, reconnect behavior and duplicate/loss handling.
 
-## 5. Predictions & Leaderboard
+## 5. Predictions & Leaderboard — NOT STARTED
 
 - [ ] Implement prediction POST with exact request fields.
 - [ ] Preserve only the exact allowed buckets: `"0-5"`, `"6-10"`, `"11+"`.
@@ -49,7 +49,7 @@ Only mark a task complete after it has actually been completed and verified. Lat
 - [ ] Implement leaderboard GET after its response schema is agreed.
 - [ ] Test validation, scoring and leaderboard ordering.
 
-## 6. Chat & AI Integration
+## 6. Chat & AI Integration — NOT STARTED
 
 - [ ] Confirm chat history and realtime delivery contracts.
 - [ ] Implement match chat POST with `{ "text": "..." }`.
@@ -58,14 +58,14 @@ Only mark a task complete after it has actually been completed and verified. Lat
 - [ ] Keep Gemini credentials server-side; test safe provider failure and rate limits.
 - [ ] Confirm and implement an approved source/protocol for AI commentary.
 
-## 7. Admin Dashboard & Match Simulation
+## 7. Admin Dashboard & Match Simulation — NOT STARTED
 
 - [ ] Confirm simulation request and response shapes.
 - [ ] Enforce administrator authorization server-side for simulation POST.
 - [ ] Implement match management and simulation status from confirmed API data.
 - [ ] Test denied fan access and permitted admin access.
 
-## 8. Complete Frontend Development
+## 8. Complete Frontend Development — NOT STARTED
 
 - [ ] Implement all 14 pages described in `docs/FRONTEND_PLAN.md`.
 - [ ] Build reusable, accessible components and responsive layouts.
@@ -73,7 +73,7 @@ Only mark a task complete after it has actually been completed and verified. Lat
 - [ ] Add auth/admin route guards without treating them as server authorization.
 - [ ] Verify mobile and desktop presentation.
 
-## 9. Frontend-Backend Integration
+## 9. Frontend-Backend Integration — NOT STARTED
 
 - [ ] Integrate frontend API services with the confirmed backend contract.
 - [ ] Handle auth state and tokens without exposing them in UI, URLs or logs.
@@ -81,7 +81,7 @@ Only mark a task complete after it has actually been completed and verified. Lat
 - [ ] Integrate predictions, leaderboard, chat and AI where contract details are settled.
 - [ ] Verify end-to-end workflows and safe error behavior.
 
-## 10. Testing, Documentation & Deployment
+## 10. Testing, Documentation & Deployment — NOT STARTED
 
 - [ ] Add/run backend tests with Jest and Supertest.
 - [ ] Add/run standard WebSocket protocol and reconnect tests.

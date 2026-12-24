@@ -69,9 +69,25 @@ This document records the supplied competition contract for `krickbuzz-live`. Pr
 
 - **Method/path:** `GET /api/matches`
 - **Request:** No query parameters specified.
-- **Response:** Shape unspecified.
-- **Authentication:** TBD.
-- **TBD:** Match fields, status representation, filters, pagination, error shape.
+- **Response:** Shape unspecified by the competition. The current project implementation returns:
+
+  ```json
+  {
+    "matches": [
+      {
+        "id": "...",
+        "name": "...",
+        "status": "...",
+        "createdAt": "...",
+        "updatedAt": "..."
+      }
+    ]
+  }
+  ```
+
+- **Authentication:** TBD by the competition. Project implementation decision: public read access.
+- **Project implementation decisions:** Empty results use `{ "matches": [] }`. Matches are returned in stable ID order without pagination or filtering.
+- **TBD:** Competition-defined match fields, status values, filters, pagination, and error shape.
 
 ### 5. Ball history — mandatory
 
@@ -81,13 +97,29 @@ This document records the supplied competition contract for `krickbuzz-live`. Pr
 
   ```json
   {
-    "balls": []
+    "balls": [
+      {
+        "id": "...",
+        "matchId": "...",
+        "seq": 1,
+        "data": {
+          "innings": 1,
+          "over": 1,
+          "ball": 1,
+          "runs": 0,
+          "wicket": false
+        },
+        "createdAt": "..."
+      }
+    ]
   }
   ```
 
 - **Required behavior:** Return every ball whose sequence number is greater than the supplied `since` value.
-- **Authentication:** TBD.
-- **TBD:** Ball fields beyond `seq`, missing/invalid `since` behavior, and error responses.
+- **Authentication:** TBD by the competition. Project implementation decision: public read access.
+- **Project implementation decisions:** An omitted `since` defaults to `0`. A supplied cursor must be a non-negative safe integer; malformed, negative, decimal, repeated, or unsafe values return HTTP 400. Invalid match IDs return HTTP 400, and a valid but missing match returns HTTP 404. Empty history uses `{ "balls": [] }`.
+- **Project implementation ball data schema:** `data` is a required object with positive integer `innings`, `over` (numbered from 1), and `ball`; non-negative integer `runs` (total runs for the delivery, including extras); and boolean `wicket`. Sequences are allocated per match starting at `1`, and returned records are sorted by `seq`.
+- **TBD:** Competition-defined ball fields beyond `seq`, sequence origin, missing/invalid `since` behavior, and error responses. The response fields, omitted-cursor behavior, and `data` schema above are project decisions, not competition requirements.
 
 ### 6. Ball WebSocket — mandatory
 
@@ -198,6 +230,6 @@ The competition text does not define error status codes or a JSON error envelope
 
 The 14-page frontend plan includes match detail/scoreboard, chat history and realtime delivery, AI commentary, and profile/prediction history. The supplied contract does not define specific APIs for match detail, chat history/stream, AI commentary, or profile/history. These features need a confirmed source/API before implementation; do not invent mandatory endpoints.
 
-## Phase 1 boundary
+## Phase 1 history and current implementation
 
-Phase 1 documents this contract and implements only `GET /api/health`. No authentication, match, ball-history, WebSocket, prediction, leaderboard, chat, AI, or simulation business behavior is implemented yet.
+Phase 1 documented this contract and implemented only `GET /api/health`. Phases 2 and 3 have since added authentication, match listing, and ball-history behavior. WebSockets, predictions, leaderboard, chat, AI, and simulation remain unimplemented future-phase functionality.

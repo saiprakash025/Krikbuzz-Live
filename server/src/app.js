@@ -1,5 +1,6 @@
 import express from "express";
 import authRoutes from "./routes/auth.routes.js";
+import matchRoutes from "./routes/match.routes.js";
 import errorMiddleware from "./middleware/error.middleware.js";
 
 export function createApp(config) {
@@ -14,6 +15,7 @@ export function createApp(config) {
   });
 
   app.use("/api/auth", authRoutes);
+  app.use("/api/matches", matchRoutes);
   app.use(errorMiddleware);
 
   return app;

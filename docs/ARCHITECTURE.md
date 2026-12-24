@@ -1,8 +1,8 @@
 # Architecture — KRiKBUZZ LIVE
 
-## Phase 1 boundary
+## Implemented backend scope
 
-This is a JavaScript-only npm monorepo. The current implementation is intentionally small: a Vite/React application shell and an Express server with the required health endpoint. Match features, authentication, MongoDB, WebSockets, AI, and administration are later phases and are not represented as working functionality.
+This is a JavaScript-only npm monorepo. The initial Phase 1 foundation has been extended with the Phase 2 backend authentication work and the Phase 3 match listing and ball-history APIs. The frontend remains a Vite/React application shell. WebSockets, predictions, chat, AI, and administration remain future phases and are not represented as working functionality.
 
 ## System overview
 
@@ -30,15 +30,18 @@ The frontend and backend are separate npm workspaces. This lets one root `npm in
 
 ## Server
 
-- `server/src/app.js` constructs the Express app. It currently exposes only `GET /api/health`.
+- `server/src/app.js` constructs the Express app and exposes the health, authentication, and Phase 3 match routes.
 - `server/src/server.js` loads environment variables and starts the HTTP listener.
 - Keeping app construction separate from startup makes later tests easier without opening a listening port.
-- As features are approved, use focused route/controller/service/validator/model modules rather than putting all logic in `server.js`.
+- Auth and match features use focused route/controller/service/validator/model modules rather than putting all logic in `server.js`.
+- `GET /api/matches` and `GET /api/matches/:id/balls` are public read endpoints. Their response details and ball payload fields are project implementation decisions; see `API_CONTRACT.md`.
 
 ## Future data, identity, live updates and AI
 
-- **MongoDB/Mongoose:** Later-phase server configuration and models will own persistence. Real database credentials belong only in ignored server environment files; no database connection exists now.
-- **JWT auth:** Later signup/login routes return the required `{ "token": "...", "user": {} }`. Protected requests use `Authorization: Bearer <token>`. Validate signature and expiry; bcrypt-hash passwords; return a public user shape without password/hash. Token storage/lifetime/refresh are not yet specified.
+- **MongoDB/Mongoose:** The server connects to the application database and persists users, matches, and ball events. Real database credentials belong only in ignored server environment files. Tests use the guarded `krickbuzz_live_test` database only.
+- **Match events:** `Match` stores match name/status and an internal `lastBallSeq` counter. `BallEvent` stores each event separately with a required match reference, sequence, structured data, and creation time. Its unique `{ matchId: 1, seq: 1 }` index prevents duplicate sequences and supports history queries filtered by match and `seq > since`.
+- **Sequence allocation:** The internal append service increments `lastBallSeq` and inserts the corresponding event in one MongoDB transaction. A failed insert rolls back the counter. Same-process appends are queued per match to avoid unnecessary transaction write conflicts; the database transaction/counter remains authoritative across processes. No public event-writing endpoint is part of Phase 3.
+- **JWT auth:** Signup/login return the required `{ "token": "...", "user": {} }`. Protected requests use `Authorization: Bearer <token>`. Tokens are signed and validated server-side; passwords are bcrypt-hashed; responses use a public user shape without password/hash. Token storage/lifetime/refresh are not yet specified.
 - **Roles:** The server must authorize admin-only simulation. Client-side route protection improves UX but cannot replace server authorization.
 - **WebSocket:** Later attach `ws` to the HTTP server at `/ws`. Implement match subscription and sequence-aware replay/live handoff to meet the exact contract. Do not use Socket.IO. The JSON envelope is not yet defined.
 - **Gemini:** A future reusable AI service runs only on the server; never bundle an API key in client assets.
@@ -54,5 +57,5 @@ The frontend and backend are separate npm workspaces. This lets one root `npm in
 
 - npm workspaces avoid requiring separate dependency-install steps for client and server.
 - Separate `dev:client` and `dev:server` commands let you see each process in its own terminal.
-- The health route is a simple way to confirm that the backend starts and responds before business features exist.
+- The health route confirms that the backend starts and responds independently of business endpoints.
 - The plan keeps unprovided competition response shapes marked TBD instead of guessing, protecting compatibility with automated tests.
