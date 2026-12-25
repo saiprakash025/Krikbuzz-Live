@@ -96,13 +96,22 @@ The focused chat API suite passes. Chat WebSocket delivery/cleanup tests and the
 - No automated browser visual/responsive inspection was performed.
 - AI commentary, profile/history features without APIs, and match-management administration remain out of scope. Phase 9 integration and Phase 10 testing/deployment remain incomplete.
 
-## 9. Frontend-Backend Integration — NOT STARTED
+## 9. Frontend-Backend Integration — CODE INTEGRATION VERIFIED; RUNTIME VERIFICATION INCOMPLETE
 
-- [ ] Integrate frontend API services with the confirmed backend contract.
-- [ ] Handle auth state and tokens without exposing them in UI, URLs or logs.
-- [ ] Integrate ball history and reconnecting WebSocket updates.
-- [ ] Integrate predictions, leaderboard, chat and AI where contract details are settled.
-- [ ] Verify end-to-end workflows and safe error behavior.
+- [x] Compare frontend API paths, request fields, response handling, and auth requirements with the actual Express routes and validators; no contract mismatch was demonstrated.
+- [x] Verify by code inspection that tokens are attached only as Bearer headers for protected API calls, client logout clears local state, and backend authentication/admin authorization remain authoritative.
+- [x] Verify by code inspection that ball history and `/ws` share the `seq` cursor, deduplicate stale events, recover gaps through history, and reconnect with bounded backoff.
+- [x] Verify by code inspection that prediction buckets/innings/over fields, server leaderboard rows, chat pagination and message-ID deduplication, authenticated Q&A, and simulation response/progress handling align with the backend contract.
+- [ ] Verify end-to-end API and WebSocket workflows against a running backend; no backend was available on port 3000, so application-level network workflows could not be exercised.
+- [x] Run `npm run build --workspace client`; the production build completed successfully.
+- [x] Run `node --check` over `client/src/**/*.js` and `server/src/**/*.js`; all checked JavaScript modules passed.
+- [x] Start Vite with `npm run dev --workspace client -- --host 127.0.0.1`; `GET http://127.0.0.1:5173/` returned HTTP 200.
+- [x] Inspect Vite proxy configuration: `/api` targets `http://localhost:3000`, and `/ws` targets the same host with WebSocket proxying enabled.
+- [ ] Verify the proxy against the actual backend: `GET /api/health` through Vite returned HTTP 500 because the upstream connection to port 3000 was refused. The `/ws` proxy was not runtime-tested because no backend was available.
+- No backend server was started. `server/src/config/database.js` calls `User.init()`, `Match.init()`, and `BallEvent.init()` during startup, which can create or reconcile indexes on the configured Atlas database.
+- No signup, chat, prediction, Q&A, or simulation writes were submitted; no database records or indexes were created, modified, or deleted by this work. Database-backed verification is deferred until a disposable local test database is established and specific writes are explicitly approved.
+- MongoDB connectivity was not tested; no database connection failure was observed. The backend was intentionally not started under the Atlas safety restriction.
+- No demonstrated integration mismatch required a code change. `git diff --check` passed for the documentation changes. Phase 10 remains not started.
 
 ## 10. Testing, Documentation & Deployment — NOT STARTED
 

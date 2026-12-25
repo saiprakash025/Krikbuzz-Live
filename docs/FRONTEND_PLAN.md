@@ -57,6 +57,14 @@ There is no match-detail endpoint. Match detail is assembled from the actual mat
 - Prediction choices are exactly `0-5`, `6-10`, and `11+`. The latest recorded event is shown as context, while the user explicitly enters the target innings and over; the UI never guesses the next over. Backend duplicate and already-started-over errors are surfaced.
 - Simulation accepts 1–30 ordered events and sends exactly `innings`, `over`, `ball`, `runs`, and `wicket` per event. The client validates values, requires confirmation, blocks duplicate submission, never retries, and explains that partial commits may already be visible.
 
+## Phase 9 integration review
+
+The frontend services, auth handling, page/hook behavior, and WebSocket URLs were compared with the existing Express routes, validators, DTOs, and handlers. No demonstrable API or WebSocket contract mismatch was found, so no application code change was necessary. This was a source-level compatibility review; it does not establish that live API workflows succeeded.
+
+The Phase 9 client build passed, `node --check` passed for client and server JavaScript modules, and the Vite root returned HTTP 200 at `127.0.0.1:5173`. The configured `/api` and `/ws` proxies both target port 3000, with WebSocket forwarding enabled. No backend was available there: the proxied `GET /api/health` returned HTTP 500 because the upstream connection was refused, and the `/ws` proxy could not be runtime-verified.
+
+The backend was not started because its normal startup initializes Mongoose models and may create or reconcile indexes on the configured Atlas database. No persistent records were written. Runtime API/WebSocket workflows and write-based manual checks remain deferred until a disposable local test database is confirmed and the specific operations are approved. Jest and database-dependent tests remain Phase 10 work.
+
 ## Known limitations and deferred work
 
 - No backend match-detail endpoint or team DTO exists; no unsupported teams, fixtures, or score fields are fabricated.

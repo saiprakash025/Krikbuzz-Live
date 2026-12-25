@@ -75,6 +75,15 @@ The frontend and backend are separate npm workspaces. This lets one root `npm in
 - `.env.example` files contain placeholders only. Real `.env` files are ignored.
 - API code validates inputs, rate-limits chat sends and AI questions, and returns safe errors. User-submitted chat/question text is sent to Google Gemini for moderation/answering; no user identifiers or profile data are included.
 
+## Phase 9 integration verification status
+
+- A source-level comparison of the client API services, auth state, page/hook behavior, and Vite proxy configuration against the Express routes, validators, DTOs, middleware, and WebSocket handlers found no demonstrated contract mismatch. No application code was changed for Phase 9.
+- The client uses the existing endpoints and payloads for auth, match listing/history, predictions, leaderboard, chat, Q&A, and simulation. Client-side simulation visibility remains a usability guard; server authentication and database-backed role authorization remain authoritative.
+- The ball client resumes from its last contiguous sequence, recovers gaps with the existing history endpoint, and reconnects; chat uses paginated history and message-ID deduplication alongside the receive-only socket. These behaviors were verified by code inspection, not by live application traffic.
+- Verification: `npm run build --workspace client` passed; `node --check` passed for JavaScript modules under `client/src` and `server/src`; Vite returned HTTP 200 for `/` at `127.0.0.1:5173`.
+- Vite is configured to proxy `/api` and `/ws` to port 3000, with WebSocket forwarding enabled for `/ws`. The actual backend was not running: `GET /api/health` through Vite returned HTTP 500 after the upstream connection was refused, and live `/ws` behavior was not runtime-verified.
+- The backend was not started against Atlas because startup invokes Mongoose model initialization that may create or reconcile indexes. No database records or indexes were written, and MongoDB connectivity was not tested. Runtime API and WebSocket flows, including write-based workflows, remain unverified and deferred until a disposable local test database is confirmed and each write operation is approved. Jest and database-dependent suites remain deferred to Phase 10.
+
 ## Beginner-friendly setup choices
 
 - npm workspaces avoid requiring separate dependency-install steps for client and server.
