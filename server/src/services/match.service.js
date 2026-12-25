@@ -71,7 +71,7 @@ export async function assertMatchExists(matchId) {
   }
 }
 
-export async function appendBallEvent(matchId, data) {
+export async function appendBallEvent(matchId, data, { simulationLockId } = {}) {
   const parsedData = ballDataSchema.safeParse(data);
   if (!parsedData.success) {
     throw new AppError(
@@ -94,7 +94,15 @@ export async function appendBallEvent(matchId, data) {
         const match = await Match.findOneAndUpdate(
           {
             _id: matchId,
-            lastBallSeq: { $lt: Number.MAX_SAFE_INTEGER }
+            lastBallSeq: { $lt: Number.MAX_SAFE_INTEGER },
+            ...(simulationLockId
+              ? { simulationLockId }
+              : {
+                  $or: [
+                    { simulationLockId: { $exists: false } },
+                    { simulationLockId: null }
+                  ]
+                })
           },
           { $inc: { lastBallSeq: 1, predictionCutoffVersion: 1 } },
           {
@@ -106,9 +114,28 @@ export async function appendBallEvent(matchId, data) {
         );
 
         if (!match) {
-          const exists = await Match.exists({ _id: matchId }).session(session);
-          if (!exists) {
+          const existingMatch = await Match.findById(matchId)
+            .select("+lastBallSeq +simulationLockId")
+            .session(session);
+          if (!existingMatch) {
             throw new AppError(404, "MATCH_NOT_FOUND", "Match not found");
+          }
+          if (
+            simulationLockId &&
+            existingMatch.simulationLockId !== simulationLockId
+          ) {
+            throw new AppError(
+              409,
+              "SIMULATION_LOCK_LOST",
+              "Simulation no longer owns the match"
+            );
+          }
+          if (!simulationLockId && existingMatch.simulationLockId) {
+            throw new AppError(
+              409,
+              "SIMULATION_IN_PROGRESS",
+              "A simulation is in progress for this match"
+            );
           }
           throw new AppError(409, "SEQUENCE_EXHAUSTED", "Match sequence is exhausted");
         }

@@ -9,10 +9,13 @@ import {
   getMatchLeaderboard,
   submitPrediction
 } from "../controllers/prediction.controller.js";
+import { simulateMatch } from "../controllers/simulation.controller.js";
 import authenticate from "../middleware/auth.middleware.js";
+import authorize from "../middleware/authorize.middleware.js";
 import {
   chatMessageLimiter,
-  matchAskLimiter
+  matchAskLimiter,
+  matchSimulationLimiter
 } from "../middleware/rateLimit.middleware.js";
 import validate from "../middleware/validate.middleware.js";
 import {
@@ -25,6 +28,7 @@ import {
   matchIdParamsSchema
 } from "../validators/match.validators.js";
 import { predictionBodySchema } from "../validators/prediction.validators.js";
+import { simulationBodySchema } from "../validators/simulation.validators.js";
 
 const router = Router();
 
@@ -63,6 +67,15 @@ router.post(
   validate(matchIdParamsSchema, "params"),
   validate(predictionBodySchema),
   submitPrediction
+);
+router.post(
+  "/:id/simulate",
+  authenticate,
+  authorize("admin"),
+  validate(matchIdParamsSchema, "params"),
+  validate(simulationBodySchema),
+  matchSimulationLimiter,
+  simulateMatch
 );
 router.get(
   "/:id/leaderboard",

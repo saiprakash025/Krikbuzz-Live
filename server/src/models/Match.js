@@ -31,6 +31,10 @@ const matchSchema = new mongoose.Schema(
       min: 0,
       select: false,
       validate: Number.isSafeInteger
+    },
+    simulationLockId: {
+      type: String,
+      select: false
     }
   },
   { timestamps: true }

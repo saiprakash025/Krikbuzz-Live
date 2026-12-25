@@ -68,12 +68,16 @@ The focused chat API suite passes. Chat WebSocket delivery/cleanup tests and the
 - [ ] Verify chat WebSocket delivery, disconnect/shutdown cleanup, and ball-stream regression.
 - [ ] AI commentary remains deferred until its trigger and protocol are approved.
 
-## 7. Admin Dashboard & Match Simulation — NOT STARTED
+## 7. Admin Match Simulation — IMPLEMENTED; TEST VERIFICATION INCOMPLETE
 
-- [ ] Confirm simulation request and response shapes.
-- [ ] Enforce administrator authorization server-side for simulation POST.
-- [ ] Implement match management and simulation status from confirmed API data.
-- [ ] Test denied fan access and permitted admin access.
+- [x] Confirm and document the synchronous simulation request and response shapes.
+- [x] Enforce administrator authorization server-side using the database-backed user role.
+- [x] Validate the full ordered BallEvent.data batch before persistence; cap each request at 30 events.
+- [x] Coordinate simulation and ordinary appends through an owner-checked Match lock in the existing transactional append path.
+- [x] Rate-limit simulation requests to 5 per IP per minute.
+- [x] Report database-verified progress or explicitly unknown progress on failure; do not retry or replay.
+- [x] Document manual stale-lock recovery; locks are never automatically expired or cleared.
+- [ ] Run the authored auth, validation, concurrency, partial failure, WebSocket exactly-once ordering, prediction cutoff, leaderboard, and rate-limit tests in Phase 10. Earlier attempts were incomplete: one run had 17 passing tests and a rate-limit test timeout; a later attempt could not connect to the guarded test database. No test suite is claimed as verified.
 
 ## 8. Complete Frontend Development — NOT STARTED
 

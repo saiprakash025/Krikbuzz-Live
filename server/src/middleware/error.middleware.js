@@ -25,5 +25,12 @@ export default function errorMiddleware(error, _request, response, _next) {
     body.error.details = error.details;
   }
 
+  if (
+    error.code === "SIMULATION_FAILED" &&
+    error.details?.progress
+  ) {
+    body.error.progress = error.details.progress;
+  }
+
   response.status(statusCode).json(body);
 }

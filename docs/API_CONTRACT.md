@@ -300,9 +300,43 @@ This document records the supplied competition contract for `krickbuzz-live`. Pr
 ### 11. Match simulation — mandatory
 
 - **Method/path:** `POST /api/matches/:id/simulate`
-- **Request:** Match `id` path parameter; request body is unspecified.
+- **Request:** Match `id` path parameter and this project-selected body:
+
+  ```json
+  {
+    "events": [
+      {
+        "innings": 1,
+        "over": 1,
+        "ball": 1,
+        "runs": 4,
+        "wicket": false
+      }
+    ]
+  }
+  ```
+
+- **Validation:** `events` is a non-empty ordered array of at most 30 strict existing `BallEvent.data` objects. Each object contains exactly `innings`, `over`, `ball`, `runs`, and `wicket`; values are preserved as supplied. The event limit is centralized in the server validator so it can be tuned.
 - **Authorization:** Must be restricted to administrators.
-- **Response/errors:** TBD.
+- **Project response:** A successful synchronous request returns HTTP 201:
+
+  ```json
+  {
+    "simulation": {
+      "matchId": "...",
+      "eventCount": 1,
+      "firstSeq": 1,
+      "lastSeq": 1
+    }
+  }
+  ```
+
+  The count and sequence range are verified from persisted BallEvents before returning success. The existing transactional ball append service assigns sequences and publishes events through the existing `/ws` hub.
+- **Eligibility and concurrency (project decisions):** An initial simulation is allowed only when the match has no recorded BallEvents and no active simulation lock. It runs synchronously and appends in request order. A database-backed lock on the Match document coordinates simulation appends and ordinary ball appends through their existing Match-document transactions, including across server instances. A match's status string is not used as a lifecycle gate because its values have no defined semantics. Continuation is not supported.
+- **Errors and partial progress (project decisions):** Invalid input returns HTTP 400; unauthenticated and non-admin requests return 401 and 403; a missing match returns 404; existing ball history or an active/ineligible match returns 409; a rate-limited request returns 429. If an append or progress verification fails, the server stops without retrying or replaying events and returns a safe 503 error. Its `error.progress` is either `{ "status": "verified", "eventCount": 1, "firstSeq": 1, "lastSeq": 1 }` based only on MongoDB records, or `{ "status": "unknown" }` if persistence cannot be verified. Previously committed events remain persisted and delivered.
+- **Resource limits (project decisions):** At most 30 events per request and 5 requests per IP per minute. The existing 100 KB JSON body limit also applies.
+- **Stale lock recovery:** Locks are never automatically expired or cleared. An operator must stop or disable all application instances, verify no prior simulation process can still write, inspect the exact Match lock and BallEvent sequence/counter consistency, then clear only that lock with the recovery action recorded. If the prior writer cannot be proven stopped or persisted state is inconsistent, leave the lock in place and escalate.
+- **Cricket data limitation:** Simulation does not add fields or infer legal deliveries. BallEvent has no legal-delivery indicator, so official overs and run rate remain unreliable and are not calculated.
 - **Security:** Enforce role authorization on the server, not only by hiding the client route.
 
 ## Cross-cutting authentication and validation
@@ -333,4 +367,4 @@ The 14-page frontend plan includes match detail/scoreboard, chat history and rea
 
 ## Phase 1 history and current implementation
 
-Phase 1 documented this contract and implemented only `GET /api/health`. Phases 2 and 3 added authentication, match listing, and ball-history behavior. Phase 4 adds the standard WebSocket ball stream and has been implemented and verified. Phase 5 predictions and the leaderboard are implemented. Phase 6 implements persistent chat, Gemini moderation and match Q&A, and a separate chat WebSocket; commentary is deferred. Admin simulation remains future-phase functionality.
+Phase 1 documented this contract and implemented only `GET /api/health`. Phases 2 and 3 added authentication, match listing, and ball-history behavior. Phase 4 adds the standard WebSocket ball stream and has been implemented and verified. Phase 5 predictions and the leaderboard are implemented. Phase 6 implements persistent chat, Gemini moderation and match Q&A, and a separate chat WebSocket; commentary is deferred. Phase 7 implements admin-only synchronous match simulation while preserving the existing ball append and WebSocket contracts.
