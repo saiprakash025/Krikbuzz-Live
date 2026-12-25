@@ -4,6 +4,7 @@ import { WebSocket } from "ws";
 import { createApp } from "../src/app.js";
 import Match from "../src/models/Match.js";
 import { publishBallEvent } from "../src/realtime/ballEventHub.js";
+import { publishChatMessage } from "../src/realtime/chatHub.js";
 import { attachWebSocketServer } from "../src/realtime/websocket.js";
 import { getBallHistory, appendBallEvent } from "../src/services/match.service.js";
 import {
@@ -28,11 +29,14 @@ const ballData = (ball = 1) => ({
 
 const clientStates = new WeakMap();
 
-async function createTestServer(webSocketOptions) {
+async function createTestServer(webSocketOptions, chatWebSocketOptions) {
   const httpServer = createServer(createApp(config));
   const closeWebSocketServer = attachWebSocketServer(
     httpServer,
-    webSocketOptions
+    {
+      ...webSocketOptions,
+      chatWebSocketOptions
+    }
   );
   await new Promise((resolve, reject) => {
     httpServer.once("error", reject);
@@ -191,7 +195,7 @@ let testServer;
 
 beforeAll(async () => {
   await startTestDatabase();
-}, 15000);
+}, 45000);
 
 beforeEach(async () => {
   testServer = await createTestServer();
@@ -224,6 +228,7 @@ describe("match ball WebSocket", () => {
       data: ballData(1),
       createdAt: expect.any(String)
     });
+
     expect(Object.keys(first.ball).sort()).toEqual([
       "createdAt",
       "data",
@@ -465,6 +470,120 @@ describe("match ball WebSocket", () => {
     expect(response.body.error).toEqual({
       code: "MATCH_NOT_FOUND",
       message: "Match not found"
+    });
+  });
+
+  describe("match chat WebSocket", () => {
+    test("delivers public chat frames without changing the ball protocol", async () => {
+      const match = await Match.create({ name: "Test Match", status: "live" });
+      const ballClient = await connect(
+        `${testServer.url}?matchId=${match.id}&since=0`
+      );
+      const chatClient = await connect(
+        `${testServer.url.replace(/\/ws$/, "/ws/chat")}?matchId=${match.id}`
+      );
+      const message = {
+        id: new mongoose.Types.ObjectId().toString(),
+        matchId: match.id,
+        user: { id: new mongoose.Types.ObjectId().toString(), name: "Fan" },
+        text: "Great shot!",
+        createdAt: new Date().toISOString()
+      };
+
+      publishChatMessage(message);
+      const ball = await appendBallEvent(match.id, ballData(1));
+      const chatFrame = await nextMessage(chatClient);
+      const ballFrame = await nextMessage(ballClient);
+
+      expect(chatFrame).toEqual({ type: "chat", message });
+      expect(ballFrame).toMatchObject({
+        type: "ball",
+        seq: ball.seq,
+        ball: { id: String(ball._id), matchId: match.id, seq: ball.seq }
+      });
+      await closeClient(chatClient);
+      await closeClient(ballClient);
+    });
+
+    test("rejects invalid and nonexistent chat match subscriptions", async () => {
+      const chatUrl = testServer.url.replace(/\/ws$/, "/ws/chat");
+      const invalid = await handshakeResponse(`${chatUrl}?matchId=invalid`);
+      const missingMatch = await handshakeResponse(
+        `${chatUrl}?matchId=${new mongoose.Types.ObjectId()}`
+      );
+
+      expect(invalid.statusCode).toBe(400);
+      expect(invalid.body.error.code).toBe("VALIDATION_ERROR");
+      expect(missingMatch.statusCode).toBe(404);
+      expect(missingMatch.body.error.code).toBe("MATCH_NOT_FOUND");
+    });
+
+    test("closes clients that attempt to send into the receive-only chat channel", async () => {
+      const match = await Match.create({ name: "Test Match", status: "live" });
+      const client = await connect(
+        `${testServer.url.replace(/\/ws$/, "/ws/chat")}?matchId=${match.id}`
+      );
+      const close = nextClose(client);
+      client.send(JSON.stringify({ text: "must not be accepted" }));
+
+      expect(await close).toMatchObject({
+        code: 1008,
+        reason: "Chat stream is receive-only"
+      });
+    });
+
+    test("unsubscribes a client after it disconnects", async () => {
+      await testServer.close();
+      const activeSubscriptions = new Set();
+      let unsubscribeCalls = 0;
+      testServer = await createTestServer(undefined, {
+        subscribeToMessages: (_matchId, subscriber) => {
+          activeSubscriptions.add(subscriber);
+          return () => {
+            activeSubscriptions.delete(subscriber);
+            unsubscribeCalls += 1;
+          };
+        }
+      });
+      const match = await Match.create({ name: "Test Match", status: "live" });
+      const client = await connect(
+        `${testServer.url.replace(/\/ws$/, "/ws/chat")}?matchId=${match.id}`
+      );
+
+      expect(activeSubscriptions.size).toBe(1);
+      await closeClient(client);
+
+      expect(activeSubscriptions.size).toBe(0);
+      expect(unsubscribeCalls).toBe(1);
+    });
+
+    test("closes clients and unsubscribes them during server shutdown", async () => {
+      await testServer.close();
+      const activeSubscriptions = new Set();
+      let unsubscribeCalls = 0;
+      testServer = await createTestServer(undefined, {
+        subscribeToMessages: (_matchId, subscriber) => {
+          activeSubscriptions.add(subscriber);
+          return () => {
+            activeSubscriptions.delete(subscriber);
+            unsubscribeCalls += 1;
+          };
+        }
+      });
+      const match = await Match.create({ name: "Test Match", status: "live" });
+      const client = await connect(
+        `${testServer.url.replace(/\/ws$/, "/ws/chat")}?matchId=${match.id}`
+      );
+      const close = nextClose(client);
+
+      await testServer.close();
+
+      expect(await close).toMatchObject({
+        code: 1001,
+        reason: "Server shutting down"
+      });
+      expect(activeSubscriptions.size).toBe(0);
+      expect(unsubscribeCalls).toBe(1);
     });
   });
 

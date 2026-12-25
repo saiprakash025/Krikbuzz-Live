@@ -2,6 +2,7 @@ import { config as loadEnv } from "dotenv";
 import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
 import BallEvent from "../src/models/BallEvent.js";
+import ChatMessage from "../src/models/ChatMessage.js";
 import Match from "../src/models/Match.js";
 import Prediction from "../src/models/Prediction.js";
 import User from "../src/models/User.js";
@@ -189,8 +190,8 @@ async function initializeTestDatabase() {
     stage = "initializing user index";
     await User.init();
 
-    stage = "initializing match and ball indexes";
-    await Promise.all([Match.init(), BallEvent.init(), Prediction.init()]);
+    stage = "initializing match, ball, prediction, and chat indexes";
+    await Promise.all([Match.init(), BallEvent.init(), Prediction.init(), ChatMessage.init()]);
 
     if (shutdownRequested) {
       throw new Error("Test database setup was cancelled during teardown");

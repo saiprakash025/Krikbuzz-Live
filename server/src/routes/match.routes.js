@@ -1,11 +1,25 @@
 import { Router } from "express";
+import {
+  askMatchQuestion,
+  getChatHistory,
+  sendChatMessage
+} from "../controllers/chat.controller.js";
 import { getBallHistory, listMatches } from "../controllers/match.controller.js";
 import {
   getMatchLeaderboard,
   submitPrediction
 } from "../controllers/prediction.controller.js";
 import authenticate from "../middleware/auth.middleware.js";
+import {
+  chatMessageLimiter,
+  matchAskLimiter
+} from "../middleware/rateLimit.middleware.js";
 import validate from "../middleware/validate.middleware.js";
+import {
+  askBodySchema,
+  chatBodySchema,
+  chatHistoryQuerySchema
+} from "../validators/chat.validators.js";
 import {
   ballHistoryQuerySchema,
   matchIdParamsSchema
@@ -15,6 +29,28 @@ import { predictionBodySchema } from "../validators/prediction.validators.js";
 const router = Router();
 
 router.get("/", listMatches);
+router.get(
+  "/:id/chat",
+  validate(matchIdParamsSchema, "params"),
+  validate(chatHistoryQuerySchema, "query"),
+  getChatHistory
+);
+router.post(
+  "/:id/chat",
+  authenticate,
+  validate(matchIdParamsSchema, "params"),
+  validate(chatBodySchema),
+  chatMessageLimiter,
+  sendChatMessage
+);
+router.post(
+  "/:id/ask",
+  authenticate,
+  validate(matchIdParamsSchema, "params"),
+  validate(askBodySchema),
+  matchAskLimiter,
+  askMatchQuestion
+);
 router.get(
   "/:id/balls",
   validate(matchIdParamsSchema, "params"),

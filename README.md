@@ -2,14 +2,14 @@
 
 KRiKBUZZ LIVE (`krickbuzz-live`) is a mobile-first cricket web application project. Its planned product features include live scores, ball-by-ball updates, over predictions, fan chat, AI assistance/commentary, and an administrator match simulator.
 
-> **Current status:** Phases 1–5 are complete. The Express backend implements health, signup/login, match listing, ball history, public per-match WebSocket ball updates with MongoDB persistence, prediction submission, and per-match leaderboards. The React/Vite client remains a starter shell; chat, AI, and administration are not implemented.
+> **Current status:** Phases 1–5 are complete. Phase 6 chat and Gemini Q&A features are implemented; the focused chat API suite passes, but chat WebSocket verification and the full backend regression remain unverified because test database connectivity is intermittent. AI commentary and administration are deferred. The React/Vite client remains a starter shell.
 
 ## Technology
 
 - **Client:** React, Vite, JavaScript/JSX, Tailwind CSS, React Router, Axios, Lucide React
 - **Server:** Node.js, Express, Mongoose, JWT authentication, bcrypt, JavaScript
 - **Real-time communication:** Standard WebSocket with `ws`
-- **Remaining phases:** Fan chat, administration, and server-side Google Gemini integration
+- **Remaining phases:** AI commentary and administration
 
 ## Requirements
 
@@ -25,6 +25,7 @@ npm install
 ```
 
 The backend now connects to MongoDB. Configure its required environment variables using safe local settings; do not use production credentials for tests.
+For chat moderation and match Q&A, set `GEMINI_API_KEY` in the backend's ignored `server/.env` file. The server starts without it, but AI requests and chat sends fail safely with a service-unavailable response until it is configured. The key is used only by the backend.
 
 ## Start the frontend
 
@@ -77,7 +78,7 @@ npm run start:server
 
 The competition API names, methods, explicit request fields, response shapes, WebSocket requirements, and prediction buckets are documented in [docs/API_CONTRACT.md](./docs/API_CONTRACT.md). Unspecified response or protocol details are explicitly marked TBD and must not be guessed as competition requirements.
 
-The backend implements `GET /api/health`, signup/login, `GET /api/matches`, `GET /api/matches/:id/balls`, and the Phase 4 `/ws?matchId=<id>&since=<seq>` ball-event stream. Match reads and WebSocket connections are public; signup/login use bearer JWT authentication for protected routes. WebSocket messages use the existing BallEvent DTO in the project-selected `{ "type": "ball", "seq": 1, "ball": {} }` envelope. Live fan-out is limited to the current server process; missed events are recovered from MongoDB history on reconnect. The client shell is not yet integrated with these APIs. See [PROJECT_CHECKLIST.md](./PROJECT_CHECKLIST.md) for phase status and future work.
+The backend implements `GET /api/health`, signup/login, match and ball history, predictions, leaderboard, `GET`/`POST /api/matches/:id/chat`, authenticated `POST /api/matches/:id/ask`, the ball stream at `/ws?matchId=<id>&since=<seq>`, and public chat delivery at `/ws/chat?matchId=<id>`. Chat writes are authenticated and Gemini-moderated; history and both receive streams are public. Gemini API access is backend-only and requires `GEMINI_API_KEY`; the key is sent in an HTTP header, never in a URL. The ball WebSocket envelope and replay behavior are unchanged. Both live fan-out channels are process-local; chat history and ball events persist in MongoDB. The client shell is not yet integrated with these APIs. See [PROJECT_CHECKLIST.md](./PROJECT_CHECKLIST.md) for phase status and deferred work.
 
 ## Secret handling
 

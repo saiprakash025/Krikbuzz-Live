@@ -59,7 +59,7 @@ async function sendPrediction(match, user, body) {
 
 beforeAll(async () => {
   await startTestDatabase();
-}, 15000);
+}, 45000);
 
 afterEach(clearTestDatabase, 15000);
 
@@ -254,7 +254,7 @@ describe("prediction API", () => {
     });
     expect(missingMatch.status).toBe(404);
     expect(missingMatch.body.error.code).toBe("MATCH_NOT_FOUND");
-  });
+  }, 15000);
 });
 
 describe("prediction cutoff transaction coordination", () => {

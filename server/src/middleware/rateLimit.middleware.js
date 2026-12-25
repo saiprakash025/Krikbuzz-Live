@@ -18,3 +18,5 @@ function limiter(windowMinutes, max) {
 
 export const signupLimiter = limiter(15, 10);
 export const loginLimiter = limiter(15, 20);
+export const chatMessageLimiter = limiter(1, 10);
+export const matchAskLimiter = limiter(1, 5);

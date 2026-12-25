@@ -29,7 +29,7 @@ app.get("/api/test/admin", authenticate, authorize("admin"), (_request, response
 
 beforeAll(async () => {
   await startTestDatabase();
-}, 15000);
+}, 45000);
 
 afterEach(clearTestDatabase, 15000);
 

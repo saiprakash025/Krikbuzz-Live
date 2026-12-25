@@ -159,7 +159,28 @@ This document records the supplied competition contract for `krickbuzz-live`. Pr
   - An omitted `since` defaults to `0`. Only non-negative safe integers are accepted. Negative, decimal, malformed, repeated, and unsafe values, invalid match IDs, and malformed query parameters are rejected with HTTP 400 before upgrade. Valid but nonexistent matches are rejected with HTTP 404. Errors use the server's safe `{ "error": { "code": "...", "message": "..." } }` response shape.
   - Replay returns events strictly greater than `since`, in contiguous ascending sequence order. The server subscribes before loading history, buffers concurrent notifications, deduplicates overlapping records, and reconciles a sequence gap from MongoDB before sending later events. If a gap cannot be resolved or safe delivery fails after upgrade, the connection closes with a generic failure; reconnecting from the last received sequence recovers from stored history.
   - Live notification fan-out is process-local. Cross-process and multi-instance distribution require a future shared fan-out mechanism and are not implemented.
-- Do not add application-level JSON message types beyond `"ball"` without an approved contract change.
+- The mandatory `/ws` ball protocol remains limited to `"ball"`. The separate `/ws/chat` project protocol below does not add message types to `/ws`.
+
+#### Project chat WebSocket (not competition-mandated)
+
+- **Connection path:** `/ws/chat?matchId=<id>`
+- **Access:** Public, receive-only. Client frames are rejected; messages are sent only after authentication and server-side moderation through the chat API.
+- **Frame shape:**
+
+  ```json
+  {
+    "type": "chat",
+    "message": {
+      "id": "...",
+      "matchId": "...",
+      "user": { "id": "...", "name": "..." },
+      "text": "Great shot!",
+      "createdAt": "..."
+    }
+  }
+  ```
+
+- This endpoint uses a separate match-keyed, process-local fan-out. It does not carry ball events, alter the `/ws` message envelope, or provide durable replay. Public cursor-paginated chat history is the recovery source.
 
 ### 7. Predictions — mandatory
 
@@ -235,8 +256,23 @@ This document records the supplied competition contract for `krickbuzz-live`. Pr
   }
   ```
 
-- **Success response/authentication:** TBD.
-- **TBD:** Message ID/time/author response fields, message history endpoint, real-time chat protocol, persistence guarantees, moderation feedback/error response, rate limits, access rules.
+- **Competition TBD:** Success response/authentication, message ID/time/author response fields, message history endpoint, real-time chat protocol, persistence guarantees, moderation feedback/error response, rate limits, and access rules.
+- **Project implementation decisions:** Require a JWT for sending. Trim and accept only 1–500 characters; reject unknown fields. Run Gemini moderation before persistence or publication and fail closed if moderation is unavailable. Rejected content returns HTTP 422 with a generic error and is not echoed. Rate-limit sends to 10 per IP per minute. Accepted messages are stored in MongoDB and return HTTP 201:
+
+  ```json
+  {
+    "message": {
+      "id": "...",
+      "matchId": "...",
+      "user": { "id": "...", "name": "..." },
+      "text": "Great shot!",
+      "createdAt": "..."
+    }
+  }
+  ```
+
+- **Additional project history endpoint (not competition-mandated):** Public `GET /api/matches/:id/chat?before=<messageId>&limit=50` returns `{ "messages": [...], "nextCursor": null }`. Limits are 1–50; pages are chronologically ordered and use the oldest returned message ID as the next cursor when older history exists.
+- The history and WebSocket DTOs expose only public user ID/name; user ID and display name are derived from the authenticated account, never accepted from the request.
 
 ### 10. AI match assistant — mandatory
 
@@ -257,9 +293,9 @@ This document records the supplied competition contract for `krickbuzz-live`. Pr
   }
   ```
 
-- **Authentication:** TBD.
-- **TBD:** Validation limits, error body/status, rate limits, model constraints.
-- **Security:** Any Gemini key is server-only; never return it or log it.
+- **Competition TBD:** Authentication, validation limits, error body/status, rate limits, and model constraints.
+- **Project implementation decisions:** Require a JWT, accept a non-empty question of at most 1,000 characters, and rate-limit to 5 requests per IP per minute. Gemini context includes the match name/status, per-innings `totalRuns` (sum of persisted `BallEvent.data.runs`) and `recordedDeliveries` (count of persisted BallEvent records), the latest 12 public ball events, and the submitted question. Recorded deliveries may include wides or no-balls and are not legal balls; because BallEvent has no legal-delivery indicator, official overs and run rate cannot be derived reliably. If asked for official run rate, the assistant explains that the available data is insufficient. Return the required `{ "answer": "..." }` shape exactly.
+- Gemini is called only on the backend using the `GEMINI_API_KEY` environment variable in the `x-goog-api-key` header. Provider outage/rate limit returns a generic HTTP 503 error; timeout returns a generic HTTP 504 error. Credentials, provider diagnostics, user profile data, and chat history are not sent to Gemini or returned.
 
 ### 11. Match simulation — mandatory
 
@@ -293,8 +329,8 @@ The competition text does not define error status codes or a JSON error envelope
 
 ## Undocumented frontend data needs
 
-The 14-page frontend plan includes match detail/scoreboard, chat history and realtime delivery, AI commentary, and profile/prediction history. The supplied contract does not define specific APIs for match detail, chat history/stream, AI commentary, or profile/history. These features need a confirmed source/API before implementation; do not invent mandatory endpoints.
+The 14-page frontend plan includes match detail/scoreboard, chat history and realtime delivery, AI commentary, and profile/prediction history. The project has added chat history and realtime APIs as implementation decisions; they are not competition requirements. AI commentary remains deferred because no trigger/cadence or output protocol is specified. Match detail and profile/history still need a confirmed source/API; do not invent mandatory endpoints.
 
 ## Phase 1 history and current implementation
 
-Phase 1 documented this contract and implemented only `GET /api/health`. Phases 2 and 3 added authentication, match listing, and ball-history behavior. Phase 4 adds the standard WebSocket ball stream and has been implemented and verified. Phase 5 predictions and the leaderboard are implemented. Chat, AI, and simulation remain unimplemented future-phase functionality.
+Phase 1 documented this contract and implemented only `GET /api/health`. Phases 2 and 3 added authentication, match listing, and ball-history behavior. Phase 4 adds the standard WebSocket ball stream and has been implemented and verified. Phase 5 predictions and the leaderboard are implemented. Phase 6 implements persistent chat, Gemini moderation and match Q&A, and a separate chat WebSocket; commentary is deferred. Admin simulation remains future-phase functionality.

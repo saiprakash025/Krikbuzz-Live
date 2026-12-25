@@ -1,5 +1,6 @@
 import { WebSocketServer, WebSocket } from "ws";
 import { subscribeToBallEvents } from "./ballEventHub.js";
+import { createChatWebSocketHandler } from "./chatWebSocket.js";
 import * as matchService from "../services/match.service.js";
 import {
   ballHistoryQuerySchema,
@@ -227,10 +228,15 @@ export function attachWebSocketServer(
     assertMatchExists = matchService.assertMatchExists,
     loadBallHistory = matchService.getBallHistory,
     sendFrame = (socket, data, options, callback) =>
-      socket.send(data, options, callback)
+      socket.send(data, options, callback),
+    chatWebSocketOptions = {}
   } = {}
 ) {
   const sendEvent = (state, ball) => sendBallEvent(state, ball, sendFrame);
+  const chatWebSocket = createChatWebSocketHandler({
+    ...chatWebSocketOptions,
+    assertMatchExists
+  });
   const webSocketServer = new WebSocketServer({
     noServer: true,
     maxPayload: 1024
@@ -318,6 +324,25 @@ export function attachWebSocketServer(
   }
 
   function onUpgrade(request, socket, head) {
+    let pathname;
+    try {
+      pathname = new URL(request.url, "http://localhost").pathname;
+    } catch {
+      pathname = undefined;
+    }
+
+    if (pathname === "/ws/chat") {
+      void chatWebSocket.handleUpgrade(request, socket, head).catch(() => {
+        writeHandshakeError(
+          socket,
+          500,
+          "INTERNAL_ERROR",
+          "Unexpected server error"
+        );
+      });
+      return;
+    }
+
     void handleUpgrade(request, socket, head).catch(() => {
       writeHandshakeError(socket, 500, "INTERNAL_ERROR", "Unexpected server error");
     });
@@ -345,7 +370,7 @@ export function attachWebSocketServer(
       }
     }
 
-    closePromise = new Promise((resolve, reject) => {
+    const closeBallWebSocketServer = new Promise((resolve, reject) => {
       const forceCloseTimer = setTimeout(() => {
         for (const client of webSocketServer.clients) {
           client.terminate();
@@ -367,6 +392,10 @@ export function attachWebSocketServer(
       }
     });
 
+    closePromise = Promise.all([
+      closeBallWebSocketServer,
+      chatWebSocket.close()
+    ]).then(() => undefined);
     return closePromise;
   };
 }

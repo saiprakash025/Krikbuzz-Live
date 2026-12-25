@@ -2,7 +2,7 @@
 
 ## Implemented backend scope
 
-This is a JavaScript-only npm monorepo. The Phase 1 foundation has been extended with Phase 2 backend authentication, Phase 3 match listing and ball-history APIs, the verified Phase 4 WebSocket ball stream, and Phase 5 predictions and leaderboard. The frontend remains a Vite/React application shell. Chat, AI, and administration remain future phases and are not represented as working functionality.
+This is a JavaScript-only npm monorepo. The Phase 1 foundation has been extended with Phase 2 backend authentication, Phase 3 match listing and ball-history APIs, the verified Phase 4 WebSocket ball stream, Phase 5 predictions and leaderboard, and Phase 6 persistent match chat, Gemini moderation, and match Q&A. The frontend remains a Vite/React application shell. AI commentary and administration remain future phases and are not represented as working functionality.
 
 ## System overview
 
@@ -14,7 +14,7 @@ Browser
                     ├── health, auth, and match APIs
                     ├── MongoDB/Mongoose data access
                     ├── ws upgrade endpoint and process-local event hub
-                    └── future server-only Gemini integration
+                    └── server-only Gemini moderation and Q&A
 ```
 
 The frontend and backend are separate npm workspaces. This lets one root `npm install` install both while keeping browser code and server-only packages in different folders.
@@ -36,10 +36,12 @@ The frontend and backend are separate npm workspaces. This lets one root `npm in
 - Auth and match features use focused route/controller/service/validator/model modules rather than putting all logic in `server.js`.
 - `GET /api/matches` and `GET /api/matches/:id/balls` are public read endpoints. Their response details and ball payload fields are project implementation decisions; see `API_CONTRACT.md`.
 - The public `/ws?matchId=<id>&since=<seq>` endpoint uses standard `ws` and is attached to the same HTTP server. It does not require JWT authentication.
+- Match chat writes and AI questions require JWT authentication. Chat history and the receive-only `/ws/chat?matchId=<id>` endpoint are public. The chat WebSocket uses its own handler and event hub; it does not add message types to or alter ball replay on `/ws`.
 
 ## Data, identity, live updates and future AI
 
-- **MongoDB/Mongoose:** The server connects to the application database and persists users, matches, ball events, and predictions. Real database credentials belong only in ignored server environment files. Tests use the guarded `krickbuzz_live_test` database only.
+- **MongoDB/Mongoose:** The server connects to the application database and persists users, matches, ball events, predictions, and chat messages. Real database credentials belong only in ignored server environment files. Tests use the guarded `krickbuzz_live_test` database only.
+- **Chat persistence:** `ChatMessage` records each accepted message with its Match/User references and creation time. The `{ matchId, createdAt, _id }` index supports bounded, cursor-paginated history. Message content is moderated before insert; only after persistence does the service publish the public message DTO. Authors come from the authenticated request and are not accepted in request bodies.
 - **Match events:** `Match` stores match name/status and an internal `lastBallSeq` counter. `BallEvent` stores each event separately with a required match reference, sequence, structured data, and creation time. Its unique `{ matchId: 1, seq: 1 }` index prevents duplicate sequences and supports history queries filtered by match and `seq > since`.
 - **Sequence allocation:** The internal append service increments `lastBallSeq` and inserts the corresponding event in one MongoDB transaction. A failed insert rolls back the counter. Same-process appends are queued per match to avoid unnecessary transaction write conflicts; the database transaction/counter remains authoritative across processes. No public event-writing endpoint is part of Phase 3.
 - **Predictions:** `Prediction` stores immutable match/user references, innings, over, bucket, and creation time. Its unique `{ matchId: 1, userId: 1, innings: 1, over: 1 }` index enforces one prediction per user for an over. Ball events also have a `{ matchId: 1, data.innings: 1, data.over: 1, seq: 1 }` lookup index for cutoff and scoring queries.
@@ -48,19 +50,20 @@ The frontend and backend are separate npm workspaces. This lets one root `npm in
 - **Match completion limitation:** `Match.status` is an unrestricted string and has no documented completion semantics or authoritative completion field. The leaderboard does not infer completion from status. An unfinished final match over remains pending until an authoritative completion signal is added in separately approved scope.
 - **Real-time ball delivery:** After the transaction commits, the append service maps the stored event to the same public DTO used by ball history and publishes it through a process-local, match-keyed hub. The WebSocket handler subscribes before loading replay history, buffers concurrent notifications, and sends history before transitioning to live delivery. Per-connection sends are serialized and require the next contiguous sequence. If a notification exposes a gap, the handler queries MongoDB to fill it; it never relies on buffer sorting alone, skips a sequence, sends duplicates, or sends a later sequence before the gap is resolved. The sent cursor advances only after the WebSocket send callback succeeds. An unrecoverable gap or post-upgrade delivery failure closes the connection safely; reconnect replay uses the client’s last received sequence.
 - **WebSocket protocol:** Messages use the project-selected `{ "type": "ball", "seq": <seq>, "ball": <existing BallEvent DTO> }` envelope, with equal top-level and DTO sequence values. An omitted `since` defaults to `0`; malformed parameters are rejected before upgrade with safe HTTP 400/404 responses. This envelope and the public-auth choice are application decisions, not additional competition-mandated requirements.
+- **Chat WebSocket:** `/ws/chat?matchId=<id>` sends `{ "type": "chat", "message": <ChatMessage DTO> }` to public, receive-only subscribers. One upgrade dispatcher routes `/ws` to the existing ball handler and `/ws/chat` to the independent chat handler, preventing competing upgrade listeners. Chat live fan-out is process-local; the public history API is its persistence/recovery source. Chat messages are not assigned ball sequence numbers.
 - **Deployment boundary:** Live fan-out currently reaches connections on the same Node.js process only. MongoDB history supports replay/reconnect recovery, but cross-process or multi-instance notification distribution is future scalability work and is not implemented. No Redis, broker, or external pub/sub is used.
 - **Shutdown:** The server stops accepting HTTP requests/upgrades, closes WebSocket clients with a going-away close, removes per-connection subscriptions, and disconnects from MongoDB after server connections are closed.
 - **JWT auth:** Signup/login return the required `{ "token": "...", "user": {} }`. Protected requests use `Authorization: Bearer <token>`. Tokens are signed and validated server-side; passwords are bcrypt-hashed; responses use a public user shape without password/hash. Token storage/lifetime/refresh are not yet specified.
 - **Roles:** The server must authorize admin-only simulation. Client-side route protection improves UX but cannot replace server authorization.
 - **WebSocket:** Phase 4 attaches `ws` to the HTTP server at `/ws`; the verified implementation uses match subscriptions, contiguous replay/live delivery, and the selected message envelope described above. Do not use Socket.IO.
-- **Gemini:** A future reusable AI service runs only on the server; never bundle an API key in client assets.
+- **Gemini:** A reusable backend service handles moderation and match Q&A only. It uses `GEMINI_API_KEY` in the `x-goog-api-key` HTTP header; the key is never put in a URL or sent to the client. Requests have an 8-second timeout and safe provider errors. Moderation sends only submitted chat text; Q&A sends the question, public match metadata, per-innings persisted run totals and recorded-event counts, and the latest 12 ball events, not user identity, profile data, or chat history. Recorded events may include wides/no-balls, so their count is not a legal-ball count; official overs and run rate are not inferred. Missing configuration/provider failures do not crash the server; moderation fails closed. Commentary is deferred.
 
 ## Security boundaries
 
 - The browser receives only public app data and, as explicitly required, the JWT from signup/login. Never render/log the token or put it in a URL.
 - Signing secrets, passwords, password hashes, Gemini keys, database credentials and other private data stay out of responses, UI, logs, source control and frontend bundles.
 - `.env.example` files contain placeholders only. Real `.env` files are ignored.
-- Future API code should validate inputs, limit abusive requests, use a configured CORS allowlist, apply security headers, and return safe errors.
+- API code validates inputs, rate-limits chat sends and AI questions, and returns safe errors. User-submitted chat/question text is sent to Google Gemini for moderation/answering; no user identifiers or profile data are included.
 
 ## Beginner-friendly setup choices
 

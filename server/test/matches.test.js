@@ -27,7 +27,7 @@ const ballData = (ball = 1) => ({
 
 beforeAll(async () => {
   await startTestDatabase();
-}, 15000);
+}, 45000);
 
 afterEach(clearTestDatabase, 15000);
 
