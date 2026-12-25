@@ -79,13 +79,22 @@ The focused chat API suite passes. Chat WebSocket delivery/cleanup tests and the
 - [x] Document manual stale-lock recovery; locks are never automatically expired or cleared.
 - [ ] Run the authored auth, validation, concurrency, partial failure, WebSocket exactly-once ordering, prediction cutoff, leaderboard, and rate-limit tests in Phase 10. Earlier attempts were incomplete: one run had 17 passing tests and a rate-limit test timeout; a later attempt could not connect to the guarded test database. No test suite is claimed as verified.
 
-## 8. Complete Frontend Development — NOT STARTED
+## 8. Complete Frontend Development — IMPLEMENTED; BUILD AND STATIC CHECKS VERIFIED
 
-- [ ] Implement all 14 pages described in `docs/FRONTEND_PLAN.md`.
-- [ ] Build reusable, accessible components and responsive layouts.
-- [ ] Add loading, empty and error states to every data-driven page.
-- [ ] Add auth/admin route guards without treating them as server authorization.
-- [ ] Verify mobile and desktop presentation.
+- [x] Build the shared application shell and routes: `/`, `/matches`, `/login`, `/signup`, `/matches/:id`, `/matches/:id/leaderboard`, `/matches/:id/simulate`, and not-found.
+- [x] Implement signup/login/logout, persisted JWT session, Bearer headers for protected API calls, and auth/admin route guards; backend authorization remains authoritative.
+- [x] Implement match listing and event-derived match detail, scoreboard, and ball history.
+- [x] Implement duplicate-safe ball sequence processing, history recovery for gaps, bounded reconnect backoff, cursor resume, and socket/timer cleanup.
+- [x] Implement prediction submission with exact buckets and user-selected innings/over, leaderboard display, paginated chat with live delivery/deduplication, and match Q&A.
+- [x] Implement admin-only simulation UI with 1–30 strict events, validation, confirmation, duplicate-submit prevention, and verified/unknown progress display.
+- [x] Add reusable responsive layouts/components and loading, empty, error, and feedback states.
+- [x] Update `docs/FRONTEND_PLAN.md` and this checklist; update `docs/ARCHITECTURE.md` for the implemented client structure.
+- [x] `npm run build --workspace client` completes successfully.
+- [x] `node --check` passes for all 6 changed client JavaScript files; `git diff --check` reports no whitespace errors.
+- [x] Local Vite development server responds with HTTP 200 at `/`.
+- No frontend test runner is configured. No tests were authored or executed for Phase 8; Jest and database-dependent suites were not run.
+- No automated browser visual/responsive inspection was performed.
+- AI commentary, profile/history features without APIs, and match-management administration remain out of scope. Phase 9 integration and Phase 10 testing/deployment remain incomplete.
 
 ## 9. Frontend-Backend Integration — NOT STARTED
 

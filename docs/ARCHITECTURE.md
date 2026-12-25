@@ -1,15 +1,16 @@
 # Architecture — KRiKBUZZ LIVE
 
-## Implemented backend scope
+## Implemented application scope
 
-This is a JavaScript-only npm monorepo. The Phase 1 foundation has been extended with Phase 2 backend authentication, Phase 3 match listing and ball-history APIs, the verified Phase 4 WebSocket ball stream, Phase 5 predictions and leaderboard, Phase 6 persistent match chat, Gemini moderation, and match Q&A, and Phase 7 administrator-only synchronous match simulation. The frontend remains a Vite/React application shell. AI commentary remains deferred.
+This is a JavaScript-only npm monorepo. The Phase 1 foundation has been extended with Phase 2 backend authentication, Phase 3 match listing and ball-history APIs, the verified Phase 4 WebSocket ball stream, Phase 5 predictions and leaderboard, Phase 6 persistent match chat, Gemini moderation and match Q&A, Phase 7 administrator-only synchronous match simulation, and the Phase 8 React frontend. AI commentary remains deferred.
 
 ## System overview
 
 ```text
 Browser
   └── React + Vite client (client/)
-        └── future HTTP API requests to Express
+        ├── HTTP API requests to Express
+        └── standard WebSocket connections for match events and chat
               └── Express app + Node HTTP server (server/)
                     ├── health, auth, and match APIs
                     ├── MongoDB/Mongoose data access
@@ -21,12 +22,17 @@ The frontend and backend are separate npm workspaces. This lets one root `npm in
 
 ## Client
 
-- React components describe the interface; JSX is JavaScript syntax for writing those components.
-- Vite runs the local development server and builds static production assets.
-- React Router is set up at the application root. The current route is only a foundation shell, not the full set of product pages.
-- Tailwind CSS supplies utility classes; the initial palette and base styles are in `client/tailwind.config.js` and `client/src/styles/index.css`.
-- Axios, Lucide React, and React Router are included for planned app use. No real API integration or auth state exists yet.
-- Future API requests should be organized in feature service modules and share one configured Axios client.
+- React components use JSX and are organized into pages, reusable components, layouts, API modules, auth state, and hooks.
+- Vite runs the local development server, proxies `/api` and `/ws` to the backend at port 3000, and builds static production assets.
+- React Router routes include match listing (`/` and `/matches`), login/signup, match detail, match leaderboard, admin simulation, and not-found pages.
+- Tailwind CSS and shared styles provide the pitch-green palette, responsive layouts, visible focus, reduced-motion behavior, and common loading/empty/error patterns.
+- A shared Axios client reads `VITE_API_BASE_URL` (default `/api`), attaches Bearer authentication only to protected requests, and clears local auth state after a protected `401`.
+- `AuthContext` stores the JWT in localStorage and public user data separately. Logout clears browser storage only; no refresh or server-side logout/revocation flow exists.
+- Match detail uses the match-list DTO plus ball history because the backend does not provide a match-detail endpoint. Score totals and displayed innings/over context are derived only from recorded events.
+- The ball hook resumes `/ws` from its last processed sequence, ignores duplicates, recovers sequence gaps through ball history, reconnects with bounded backoff, and cleans up sockets/timers on unmount.
+- Chat uses the public cursor-paginated history endpoint and receive-only `/ws/chat`; message IDs deduplicate history, live notifications, and REST send responses.
+- Prediction, leaderboard, Q&A, and simulation views use the existing API endpoints. Simulation UI is client-guarded for admins, while the backend remains authoritative.
+- No frontend test runner is configured. Phase 8 did not add test dependencies or run Jest/database-dependent suites; the project checklist records allowed build/static verification.
 
 ## Server
 
@@ -57,7 +63,7 @@ The frontend and backend are separate npm workspaces. This lets one root `npm in
 - **Chat WebSocket:** `/ws/chat?matchId=<id>` sends `{ "type": "chat", "message": <ChatMessage DTO> }` to public, receive-only subscribers. One upgrade dispatcher routes `/ws` to the existing ball handler and `/ws/chat` to the independent chat handler, preventing competing upgrade listeners. Chat live fan-out is process-local; the public history API is its persistence/recovery source. Chat messages are not assigned ball sequence numbers.
 - **Deployment boundary:** Live fan-out currently reaches connections on the same Node.js process only. MongoDB history supports replay/reconnect recovery, but cross-process or multi-instance notification distribution is future scalability work and is not implemented. No Redis, broker, or external pub/sub is used.
 - **Shutdown:** The server stops accepting HTTP requests/upgrades, closes WebSocket clients with a going-away close, removes per-connection subscriptions, and disconnects from MongoDB after server connections are closed.
-- **JWT auth:** Signup/login return the required `{ "token": "...", "user": {} }`. Protected requests use `Authorization: Bearer <token>`. Tokens are signed and validated server-side; passwords are bcrypt-hashed; responses use a public user shape without password/hash. Token storage/lifetime/refresh are not yet specified.
+- **JWT auth:** Signup/login return the required `{ "token": "...", "user": {} }`. Protected requests use `Authorization: Bearer <token>`. Tokens are signed and validated server-side; passwords are bcrypt-hashed; responses use a public user shape without password/hash. The frontend persists the JWT in localStorage and stores public user data separately; client-side logout clears local data only. There is no refresh or server-side logout/revocation endpoint.
 - **Roles:** The simulation route enforces admin-only access on the server after authentication and checks the current database-backed User role. Client-side route protection improves UX but cannot replace server authorization.
 - **WebSocket:** Phase 4 attaches `ws` to the HTTP server at `/ws`; the verified implementation uses match subscriptions, contiguous replay/live delivery, and the selected message envelope described above. Do not use Socket.IO.
 - **Gemini:** A reusable backend service handles moderation and match Q&A only. It uses `GEMINI_API_KEY` in the `x-goog-api-key` HTTP header; the key is never put in a URL or sent to the client. Requests have an 8-second timeout and safe provider errors. Moderation sends only submitted chat text; Q&A sends the question, public match metadata, per-innings persisted run totals and recorded-event counts, and the latest 12 ball events, not user identity, profile data, or chat history. Recorded events may include wides/no-balls, so their count is not a legal-ball count; official overs and run rate are not inferred. Missing configuration/provider failures do not crash the server; moderation fails closed. Commentary is deferred.
