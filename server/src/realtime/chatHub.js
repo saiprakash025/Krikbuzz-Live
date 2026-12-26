@@ -18,9 +18,10 @@ export function subscribeToChatMessages(matchId, subscriber) {
   };
 }
 
-export function publishChatMessage(message) {
+// channelId is the internal ObjectId; the payload carries the public ID.
+export function publishChatMessage(message, channelId = message.matchId) {
   const subscribers = subscribersByMatch.get(
-    String(message.matchId).toLowerCase()
+    String(channelId).toLowerCase()
   );
 
   if (!subscribers) {

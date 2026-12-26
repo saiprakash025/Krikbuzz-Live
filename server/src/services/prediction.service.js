@@ -1,29 +1,22 @@
 import mongoose from "mongoose";
 import BallEvent from "../models/BallEvent.js";
 import Match from "../models/Match.js";
-import Prediction from "../models/Prediction.js";
+import Prediction, { predictionBuckets } from "../models/Prediction.js";
 import User from "../models/User.js";
 import AppError from "../utils/AppError.js";
+import { bucketForRuns, pointsForPrediction } from "../utils/scoring.js";
 
-function publicPrediction(prediction) {
+export { pointsForPrediction };
+
+function publicPrediction(prediction, publicMatchId) {
   return {
     id: String(prediction._id),
-    matchId: String(prediction.matchId),
+    matchId: String(publicMatchId ?? prediction.matchId),
     innings: prediction.innings,
     over: prediction.over,
     bucket: prediction.bucket,
     createdAt: prediction.createdAt
   };
-}
-
-function bucketForRuns(runs) {
-  if (runs <= 5) {
-    return "0-5";
-  }
-  if (runs <= 10) {
-    return "6-10";
-  }
-  return "11+";
 }
 
 function hasLaterOverProgression(target, overStats) {
@@ -59,7 +52,12 @@ function predictionIsFinalized(target, overStats) {
   );
 }
 
-export async function submitPrediction(matchId, userId, body) {
+export async function submitPrediction(
+  matchId,
+  userId,
+  body,
+  { publicMatchId } = {}
+) {
   const session = await mongoose.startSession();
   let createdPrediction;
 
@@ -113,7 +111,7 @@ export async function submitPrediction(matchId, userId, body) {
       );
     });
 
-    return { prediction: publicPrediction(createdPrediction) };
+    return { prediction: publicPrediction(createdPrediction, publicMatchId) };
   } catch (error) {
     if (error?.code === 11000) {
       throw new AppError(
@@ -136,7 +134,7 @@ export async function getMatchLeaderboard(matchId) {
 
   const [predictions, overStats] = await Promise.all([
     Prediction.find({ matchId })
-      .select("_id userId innings over bucket")
+      .select("_id userId innings over bucket settledPoints settledExact")
       .lean(),
     BallEvent.aggregate([
       { $match: { matchId: new mongoose.Types.ObjectId(matchId) } },
@@ -172,7 +170,8 @@ export async function getMatchLeaderboard(matchId) {
       `${prediction.innings}:${prediction.over}`
     );
 
-    if (!target || !predictionIsFinalized(target, allOverStats)) {
+    const settled = Number.isFinite(prediction.settledPoints);
+    if (!settled && (!target || !predictionIsFinalized(target, allOverStats))) {
       continue;
     }
 
@@ -182,11 +181,14 @@ export async function getMatchLeaderboard(matchId) {
       correctPredictions: 0,
       totalPredictions: 0
     };
-    const isCorrect = bucketForRuns(target.totalRuns) === prediction.bucket;
+    const actualBucket = settled ? undefined : bucketForRuns(target.totalRuns);
 
     totals.totalPredictions += 1;
-    if (isCorrect) {
-      totals.points += 1;
+    totals.points += settled
+      ? prediction.settledPoints
+      : pointsForPrediction(prediction.bucket, actualBucket);
+    // Only exact matches count as correct; adjacent ones earn points alone.
+    if (settled ? prediction.settledExact : prediction.bucket === actualBucket) {
       totals.correctPredictions += 1;
     }
     totalsByUser.set(userId, totals);

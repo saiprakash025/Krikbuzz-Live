@@ -2,14 +2,32 @@
 
 KRiKBUZZ LIVE (`krickbuzz-live`) is a mobile-first cricket web application project. Its planned product features include live scores, ball-by-ball updates, over predictions, fan chat, AI assistance/commentary, and an administrator match simulator.
 
-> **Current status:** The backend implementation is complete through the phase scope, and the December 26, 2026 full backend regression passed 7 suites and 99 tests. The React/Vite client has a production build. Gemini uses `gemini-3.5-flash-lite` for direct REST requests. Live Q&A was verified after migration; live moderation verification remains partially unverified. Browser runtime testing and deployment have not been completed.
+> **Current status:** The backend and React client cover the planned phase scope, plus a public `demo` match and AI ball commentary. A December 26, 2026 backend regression (7 suites, 99 tests) passed **before** the demo and commentary changes; it has not been re-run since. The client production build passes. The demo and commentary features have not been verified against MongoDB, the live Gemini API or a browser. Deployment has not been completed.
+>
+> Later paging, startup and reliability changes, and the new `server/test/*.unit.test.js` tests, have not been run or built. The unit tests need no database or Gemini key (`npm test --workspace server -- unit`).
+>
+> Stage 8 changed three behaviors: predictions score 10 (exact), 3 (adjacent) or 0; chat sends are limited to 5 per IP per 10 seconds; and ball history returns every retained ball unless `limit` (up to 1000) is given. None of this has been tested or built.
+
+## Deploy (one web service + MongoDB Atlas)
+
+- Build command: `npm install --include=dev && npm run build`
+- Start command: `npm start`
+- Environment: `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `GEMINI_API_KEY`, `NODE_ENV=production`
+- Run one instance only, on a plan that does not sleep. Express serves the built client, the API and the WebSockets.
+
+## Behaviour to know
+
+- The demo keeps the latest 4 innings. Older predictions are scored before their balls are deleted.
+- AI commentary lines are generated per outcome and reused, to stay within the Gemini quota. Template text is used until a line exists.
+- Without `limit`, `GET /api/matches/:id/balls` returns every retained ball after `since`.
+- Players in the demo are fictional.
 
 ## Technology
 
 - **Client:** React, Vite, JavaScript/JSX, Tailwind CSS, React Router, Axios, Lucide React
 - **Server:** Node.js, Express, Mongoose, JWT authentication, bcrypt, JavaScript
 - **Real-time communication:** Standard WebSocket with `ws`
-- **Remaining phases:** AI commentary and administration
+- **Remaining phases:** Verification of the demo and commentary features, and match-management administration
 
 ## Requirements
 
@@ -25,7 +43,7 @@ npm install
 ```
 
 The backend now connects to MongoDB. Configure its required environment variables using safe local settings; do not use production credentials for tests.
-For chat moderation and match Q&A, set `GEMINI_API_KEY` in the backend's ignored `server/.env` file. The server starts without it, but AI requests and chat sends fail safely with a service-unavailable response until it is configured. The key is used only by the backend and is sent to the Gemini Developer API through the request header, never in a URL or frontend bundle.
+For chat moderation, match Q&A and ball commentary, set `GEMINI_API_KEY` in the backend's ignored `server/.env` file. The server starts without it: AI questions and chat sends fail safely with a service-unavailable response, and commentary uses fallback text. The key is used only by the backend and is sent to the Gemini Developer API through the request header, never in a URL or frontend bundle.
 
 ## Start the frontend
 
@@ -74,6 +92,31 @@ To run the backend without the development file watcher:
 npm run start:server
 ```
 
+## Demo match and commentary
+
+On startup the server creates a match with the public ID `demo` if none exists. In normal mode a background simulator then adds a synthetic ball about every 2.5 seconds, and each persisted ball gets one line of commentary from Gemini, or deterministic fallback text. Open `/matches/demo` in the client.
+
+The database is chosen only by `LOCAL_INTEGRATION_TEST_MODE`. `NODE_ENV` does not change it; it controls whether the background tasks start.
+
+| `LOCAL_INTEGRATION_TEST_MODE` | `NODE_ENV` | Database and URI variable | Automatic simulator | Commentary worker |
+| --- | --- | --- | --- | --- |
+| Not `true` (normal mode) | unset, `development` or `production` | `krickbuzz_live`, `MONGODB_URI` | Runs | Runs |
+| Not `true` | `test` | `krickbuzz_live`, `MONGODB_URI` | Off | Off |
+| `true` | unset, `development` or `production` | `krickbuzz_live_test`, `MONGODB_TEST_URI` | Off | Runs |
+| `true` | `test` | `krickbuzz_live_test`, `MONGODB_TEST_URI` | Off | Off |
+
+Every row creates the demo match if it is missing. `NODE_ENV=test` on its own does **not** select the test database, and it also turns off API rate limiting. Other `NODE_ENV` values are rejected. `JWT_SECRET` and `JWT_EXPIRES_IN` are required in every mode, and the integration-mode URI must name `krickbuzz_live_test`.
+
+To run safely:
+
+- **Normal mode writes continuously.** For development, point `MONGODB_URI` at a separate, disposable deployment, never at production. The database name is fixed, so a different name in the URI does not isolate data. The deployment must support transactions.
+- **Run one server process per database.** Each process in normal mode starts its own simulator.
+- **Startup changes indexes.** It can create the unique demo-match and commentary indexes on the selected database.
+- **Gemini quota is shared.** The demo can request roughly 34,500 commentaries a day, with or without viewers. Exhausting the quota also affects chat moderation and match Q&A. Leave `GEMINI_API_KEY` unset to use fallback text only, noting that this disables chat sends and Q&A too.
+- **Integration mode still calls Gemini** for balls added by admin simulation when a key is set.
+
+Design details and known limitations are in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md#demo-match-and-ball-commentary).
+
 ## Project map
 
 - `client/` — React application and Vite/Tailwind setup
@@ -87,10 +130,18 @@ npm run start:server
 
 The competition API names, methods, explicit request fields, response shapes, WebSocket requirements, and prediction buckets are documented in [docs/API_CONTRACT.md](./docs/API_CONTRACT.md). Unspecified response or protocol details are explicitly marked TBD and must not be guessed as competition requirements.
 
-The backend implements `GET /api/health`, signup/login, match and ball history, predictions, leaderboard, `GET`/`POST /api/matches/:id/chat`, authenticated `POST /api/matches/:id/ask`, the ball stream at `/ws?matchId=<id>&since=<seq>`, and public chat delivery at `/ws/chat?matchId=<id>`. Chat writes are authenticated and Gemini-moderated; history and both receive streams are public. Gemini API access is backend-only and requires `GEMINI_API_KEY`; the key is sent in an HTTP header, never in a URL. The ball WebSocket envelope and replay behavior are unchanged. Both live fan-out channels are process-local; chat history and ball events persist in MongoDB. The client shell is not yet integrated with these APIs. See [PROJECT_CHECKLIST.md](./PROJECT_CHECKLIST.md) for phase status and deferred work.
+The backend implements `GET /api/health`, signup/login, match and ball history, predictions, leaderboard, `GET`/`POST /api/matches/:id/chat`, authenticated `POST /api/matches/:id/ask`, admin simulation, the ball stream at `/ws?matchId=<id>&since=<seq>`, the commentary stream at `/ws/commentary?matchId=<id>&since=<seq>`, and public chat delivery at `/ws/chat?matchId=<id>`. `<id>` is a match ObjectId or `demo`. Chat writes are authenticated and Gemini-moderated; history and both receive streams are public. Gemini API access is backend-only. Live fan-out is process-local; chat history, ball events and commentary persist in MongoDB. The React client uses these APIs. See [PROJECT_CHECKLIST.md](./PROJECT_CHECKLIST.md) for phase status and deferred work.
 
 ## Secret handling
 
 - Store real local settings in ignored `.env` files; the checked-in `.env.example` contains placeholders only.
 - Do not log, display, commit, place in URLs, or share authentication tokens or credentials.
 - The signup/login API returns a JWT only in its `token` response field. The signing secret and password hashes must never be exposed.
+
+## Test logins
+
+Fill in after creating the accounts on the live database: one fan and one admin.
+
+## AI usage log
+
+- December 26: Claude reviewed the code and wrote the deployment, commentary pooling, player statistics, history retention, rate limit, practice match, leaderboard refresh and prediction form changes. These were syntax-checked, with small checks of the pure logic only.

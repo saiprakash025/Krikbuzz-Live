@@ -71,6 +71,7 @@ describe("match APIs", () => {
     expect(response.status).toBe(200);
     expect(response.body.balls.map((ball) => ball.seq)).toEqual([3, 4, 5]);
     expect(response.body.balls.every((ball) => ball.seq > 2)).toBe(true);
+    expect(response.body).toMatchObject({ hasMore: false, nextSince: 5 });
     expect(response.body.balls[0]).toMatchObject({
       matchId: match.id,
       seq: 3,
@@ -139,7 +140,7 @@ describe("match APIs", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ balls: [] });
+    expect(response.body).toEqual({ balls: [], hasMore: false, nextSince: 0 });
   });
 });
 

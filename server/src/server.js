@@ -1,77 +1,43 @@
-import { createServer } from "node:http";
-import readEnvironment from "./config/env.js";
-import { connectDatabase, disconnectDatabase } from "./config/database.js";
-import { createApp } from "./app.js";
-import { attachWebSocketServer } from "./realtime/websocket.js";
+import { startApplication } from "./startup.js";
+import { ensureDemoMatch } from "./services/demoMatch.service.js";
+import { ensurePracticeMatch } from "./services/practiceMatch.service.js";
+import { loadPrunedFloor } from "./services/retention.service.js";
 
-function closeHttpServer(server) {
-  if (!server.listening) {
-    return Promise.resolve();
-  }
+const forcedExitMs = 10000;
 
-  return new Promise((resolve, reject) => {
-    server.close((error) => {
-      if (error) {
-        reject(error);
-        return;
-      }
-      resolve();
-    });
-  });
-}
-
-async function startServer() {
+async function main() {
+  let application;
   try {
-    const config = readEnvironment();
-    await connectDatabase(config.mongoUri, config.databaseName);
-
-    const httpServer = createServer(createApp(config));
-    const closeWebSocketServer = attachWebSocketServer(httpServer);
-    await new Promise((resolve, reject) => {
-      httpServer.once("error", reject);
-      httpServer.listen(config.port, () => {
-        httpServer.removeListener("error", reject);
-        console.log(`KRiKBUZZ LIVE server listening on port ${config.port}`);
-        resolve();
-      });
-    });
-
-    let shutdownPromise;
-    const shutdown = () => {
-      if (!shutdownPromise) {
-        shutdownPromise = (async () => {
-          try {
-            const closeResults = await Promise.allSettled([
-              closeHttpServer(httpServer),
-              closeWebSocketServer()
-            ]);
-            const closeFailure = closeResults.find(
-              (result) => result.status === "rejected"
-            );
-            if (closeFailure) {
-              throw closeFailure.reason;
-            }
-          } finally {
-            await disconnectDatabase();
-          }
-        })();
-      }
-      return shutdownPromise;
-    };
-
-    const handleShutdown = () => {
-      void shutdown().catch(() => {
-        console.error("KRiKBUZZ LIVE server shutdown failed");
-        process.exitCode = 1;
-      });
-    };
-
-    process.on("SIGINT", handleShutdown);
-    process.on("SIGTERM", handleShutdown);
+    application = await startApplication();
   } catch (error) {
-    console.error(error instanceof Error ? error.message : "Server startup failed");
+    // Configuration messages are written by this project and name no values.
+    const detail =
+      error.step === "configuration"
+        ? error.message
+        : [error.reason ?? error.name, error.code].filter(Boolean).join(" ");
+    console.error(`Server startup failed during ${error.step}: ${detail}`);
     process.exitCode = 1;
+    // Backstop only: unref means it fires just when another handle stays open.
+    setTimeout(() => process.exit(1), forcedExitMs).unref();
+    return;
   }
+
+  try {
+    await ensurePracticeMatch();
+    await loadPrunedFloor(await ensureDemoMatch());
+  } catch {
+    console.error("Match preparation failed");
+  }
+
+  const handleShutdown = () => {
+    void application.shutdown().catch(() => {
+      console.error("KRiKBUZZ LIVE server shutdown failed");
+      process.exitCode = 1;
+    });
+  };
+
+  process.on("SIGINT", handleShutdown);
+  process.on("SIGTERM", handleShutdown);
 }
 
-startServer();
+main();

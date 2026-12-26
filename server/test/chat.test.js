@@ -293,15 +293,13 @@ describe("match chat API", () => {
       prompt.split("Context: ")[1].split("\nQuestion:")[0]
     );
     expect(context.inningsStatistics).toEqual([
-      { innings: 1, totalRuns: 120, recordedDeliveries: 15 }
+      { innings: 1, totalRuns: 120, recordedDeliveries: 15, legalBalls: 15, overs: "2.3", runRate: 48 }
     ]);
     expect(context.recentBalls).toHaveLength(12);
     expect(context.recentBalls[0].seq).toBe(4);
     expect(context.recentBalls[11].seq).toBe(15);
-    expect(prompt).toContain("recorded deliveries may include wides or no-balls");
-    expect(prompt).toContain("not a count of legal balls");
-    expect(prompt).toContain("official run rate cannot be derived reliably");
-    expect(prompt).toContain("If asked for official run rate, explain");
+    expect(prompt).toContain("inningsStatistics.legalBalls counts legal deliveries");
+    expect(prompt).toContain("inningsStatistics.runRate is the computed runs per six legal balls");
     expect(prompt).not.toContain(user.email);
     expect(prompt).not.toContain(user.name);
   });
@@ -391,15 +389,18 @@ describe("match chat API", () => {
     app.locals.config.nodeEnv = "development";
 
     const responses = [];
-    for (let index = 0; index < 11; index += 1) {
+    for (let index = 0; index < 6; index += 1) {
       responses.push(
         await sendMessage(match, user, { text: `Message ${index}` })
       );
     }
 
-    expect(responses.slice(0, 10).every((response) => response.status === 201))
+    expect(responses.slice(0, 5).every((response) => response.status === 201))
       .toBe(true);
-    expect(responses[10].status).toBe(429);
-    expect(responses[10].body.error.code).toBe("RATE_LIMITED");
+    expect(responses[5].status).toBe(429);
+    expect(responses[5].body.error.code).toBe("RATE_LIMITED");
+    // The rejected send never reaches moderation or storage.
+    expect(global.fetch).toHaveBeenCalledTimes(5);
+    expect(await ChatMessage.countDocuments({ matchId: match.id })).toBe(5);
   });
 });

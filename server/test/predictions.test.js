@@ -136,7 +136,7 @@ describe("prediction API", () => {
     expect(response.body.error.code).toBe("PREDICTION_CLOSED");
   });
 
-  test("scores exact buckets, excludes pending predictions, and uses competition ranks", async () => {
+  test("scores exact and non-adjacent buckets, excludes pending predictions, and uses competition ranks", async () => {
     const match = await Match.create({ name: "Test Match", status: "live" });
     const users = await Promise.all([
       createUser("rank-a@example.com"),
@@ -172,7 +172,7 @@ describe("prediction API", () => {
     expect(response.body.leaderboard[2].user.id).toBe(users[2].id);
     expect(response.body.leaderboard[0]).toMatchObject({
       user: { id: expect.any(String), name: expect.any(String) },
-      points: 1,
+      points: 10,
       correctPredictions: 1,
       totalPredictions: 1
     });
@@ -212,15 +212,22 @@ describe("prediction API", () => {
     expect(
       response.body.leaderboard.find((row) => row.user.id === users[2].id)
     ).toMatchObject({
-      points: 1,
+      points: 10,
       correctPredictions: 1,
       totalPredictions: 1
     });
+    // 6-10 neighbours 11+; 0-5 does not.
     expect(
-      response.body.leaderboard
-        .filter((row) => row.user.id !== users[2].id)
-        .every((row) => row.points === 0)
-    ).toBe(true);
+      response.body.leaderboard.find((row) => row.user.id === users[1].id)
+    ).toMatchObject({ points: 3, correctPredictions: 0, totalPredictions: 1 });
+    expect(
+      response.body.leaderboard.find((row) => row.user.id === users[0].id)
+    ).toMatchObject({ points: 0, correctPredictions: 0, totalPredictions: 1 });
+
+    const repeated = await request(app).get(
+      `/api/matches/${match.id}/leaderboard`
+    );
+    expect(repeated.body).toEqual(response.body);
   }, 15000);
 
   test("a higher innings finalizes the previous innings and public reads handle missing matches", async () => {
@@ -248,7 +255,7 @@ describe("prediction API", () => {
     expect(leaderboard.body.leaderboard).toHaveLength(1);
     expect(leaderboard.body.leaderboard[0]).toMatchObject({
       user: { id: completedInningsUser.id },
-      points: 1,
+      points: 10,
       correctPredictions: 1,
       totalPredictions: 1
     });

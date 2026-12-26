@@ -28,6 +28,17 @@ export function PredictionPanel({ matchId, latestEvent }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const liveInnings = latestEvent?.data.innings;
+  const liveOver = latestEvent?.data.over;
+
+  // Point the form at the next over; after over 20 comes the next innings.
+  useEffect(() => {
+    if (!liveOver) {
+      return;
+    }
+    setInnings(String(liveOver >= 20 ? liveInnings + 1 : liveInnings));
+    setOver(String(liveOver >= 20 ? 1 : liveOver + 1));
+  }, [liveInnings, liveOver]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -442,10 +453,11 @@ export function LeaderboardPreview({ matchId }) {
 
   useEffect(() => {
     let active = true;
-    getLeaderboard(matchId)
+    const load = () => getLeaderboard(matchId)
       .then((result) => {
         if (active) {
           setRows(result);
+          setError("");
         }
       })
       .catch((requestError) => {
@@ -458,8 +470,11 @@ export function LeaderboardPreview({ matchId }) {
           setLoading(false);
         }
       });
+    load();
+    const timer = window.setInterval(load, 5000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
   }, [matchId]);
 

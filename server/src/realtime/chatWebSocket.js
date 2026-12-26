@@ -128,8 +128,9 @@ export function createChatWebSocketHandler({
     pendingSockets.add(socket);
     socket.once("close", () => pendingSockets.delete(socket));
 
+    let resolved;
     try {
-      await assertMatchExists(parsed.matchId);
+      resolved = await assertMatchExists(parsed.matchId);
     } catch (error) {
       pendingSockets.delete(socket);
       rejectHandshake(socket, error);
@@ -153,7 +154,7 @@ export function createChatWebSocketHandler({
       webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
         pendingSockets.delete(socket);
         const unsubscribe = subscribeToMessages(
-          parsed.matchId,
+          resolved?.matchId ?? parsed.matchId,
           (message) => {
             if (webSocket.readyState !== WebSocket.OPEN) {
               return;

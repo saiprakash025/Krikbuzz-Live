@@ -5,11 +5,13 @@ export async function listMatches() {
   return response.data.matches;
 }
 
-export async function getBallHistory(matchId, since = 0) {
+// Resolves to one page: { balls, hasMore, nextSince }.
+export async function getBallHistory(matchId, since = 0, { timeout, limit } = {}) {
   const response = await api.get(`/matches/${encodeURIComponent(matchId)}/balls`, {
-    params: { since }
+    params: { since, limit },
+    timeout
   });
-  return response.data.balls;
+  return response.data;
 }
 
 export async function getLeaderboard(matchId) {

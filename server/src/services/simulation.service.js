@@ -79,7 +79,12 @@ function dataMatches(actual, expected) {
     actual.over === expected.over &&
     actual.ball === expected.ball &&
     actual.runs === expected.runs &&
-    actual.wicket === expected.wicket
+    (actual.extraType ?? "none") === (expected.extraType ?? "none") &&
+    (actual.extraRuns ?? 0) === (expected.extraRuns ?? 0) &&
+    actual.wicket === expected.wicket &&
+    actual.batter === expected.batter &&
+    actual.nonStriker === expected.nonStriker &&
+    actual.bowler === expected.bowler
   );
 }
 
@@ -123,7 +128,7 @@ function simulationFailure(progress) {
   );
 }
 
-export async function simulateMatch(matchId, events) {
+export async function simulateMatch(matchId, events, { publicMatchId } = {}) {
   const simulationLockId = randomUUID();
   await acquireSimulationLock(matchId, simulationLockId);
 
@@ -163,7 +168,7 @@ export async function simulateMatch(matchId, events) {
 
   return {
     simulation: {
-      matchId: String(matchId),
+      matchId: String(publicMatchId ?? matchId),
       eventCount: progress.eventCount,
       firstSeq: progress.firstSeq,
       lastSeq: progress.lastSeq

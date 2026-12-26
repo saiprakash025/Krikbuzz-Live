@@ -1,7 +1,13 @@
 import mongoose from "mongoose";
+import { DEMO_PUBLIC_ID } from "../utils/matchIdentifier.js";
 
 const matchSchema = new mongoose.Schema(
   {
+    publicId: {
+      type: String,
+      enum: [DEMO_PUBLIC_ID],
+      immutable: true
+    },
     name: {
       type: String,
       required: true,
@@ -38,6 +44,16 @@ const matchSchema = new mongoose.Schema(
     }
   },
   { timestamps: true }
+);
+
+// Partial: existing matches have no publicId and are not indexed.
+matchSchema.index(
+  { publicId: 1 },
+  {
+    unique: true,
+    name: "match_public_id_unique",
+    partialFilterExpression: { publicId: { $type: "string" } }
+  }
 );
 
 const Match = mongoose.models.Match || mongoose.model("Match", matchSchema);

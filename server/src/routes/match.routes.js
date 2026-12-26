@@ -17,6 +17,7 @@ import {
   matchAskLimiter,
   matchSimulationLimiter
 } from "../middleware/rateLimit.middleware.js";
+import resolveMatchParam from "../middleware/resolveMatch.middleware.js";
 import validate from "../middleware/validate.middleware.js";
 import {
   askBodySchema,
@@ -37,6 +38,7 @@ router.get(
   "/:id/chat",
   validate(matchIdParamsSchema, "params"),
   validate(chatHistoryQuerySchema, "query"),
+  resolveMatchParam,
   getChatHistory
 );
 router.post(
@@ -45,6 +47,7 @@ router.post(
   validate(matchIdParamsSchema, "params"),
   validate(chatBodySchema),
   chatMessageLimiter,
+  resolveMatchParam,
   sendChatMessage
 );
 router.post(
@@ -53,12 +56,14 @@ router.post(
   validate(matchIdParamsSchema, "params"),
   validate(askBodySchema),
   matchAskLimiter,
+  resolveMatchParam,
   askMatchQuestion
 );
 router.get(
   "/:id/balls",
   validate(matchIdParamsSchema, "params"),
   validate(ballHistoryQuerySchema, "query"),
+  resolveMatchParam,
   getBallHistory
 );
 router.post(
@@ -66,6 +71,7 @@ router.post(
   authenticate,
   validate(matchIdParamsSchema, "params"),
   validate(predictionBodySchema),
+  resolveMatchParam,
   submitPrediction
 );
 router.post(
@@ -75,11 +81,13 @@ router.post(
   validate(matchIdParamsSchema, "params"),
   validate(simulationBodySchema),
   matchSimulationLimiter,
+  resolveMatchParam,
   simulateMatch
 );
 router.get(
   "/:id/leaderboard",
   validate(matchIdParamsSchema, "params"),
+  resolveMatchParam,
   getMatchLeaderboard
 );
 

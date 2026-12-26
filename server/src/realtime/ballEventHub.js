@@ -1,4 +1,10 @@
 const subscribersByMatch = new Map();
+const globalSubscribers = new Set();
+
+export function subscribeToAllBallEvents(subscriber) {
+  globalSubscribers.add(subscriber);
+  return () => globalSubscribers.delete(subscriber);
+}
 
 export function subscribeToBallEvents(matchId, subscriber) {
   const key = String(matchId).toLowerCase();
@@ -18,16 +24,22 @@ export function subscribeToBallEvents(matchId, subscriber) {
   };
 }
 
-export function publishBallEvent(ballEvent) {
+// channelId is the internal ObjectId; the payload carries the public ID.
+export function publishBallEvent(ballEvent, channelId = ballEvent.matchId) {
   const subscribers = subscribersByMatch.get(
-    String(ballEvent.matchId).toLowerCase()
+    String(channelId).toLowerCase()
   );
 
-  if (!subscribers) {
-    return;
+  for (const subscriber of [...(subscribers ?? [])]) {
+    subscriber(ballEvent);
   }
 
-  for (const subscriber of [...subscribers]) {
-    subscriber(ballEvent);
+  // Runs after live delivery, and a failure here never affects the append.
+  for (const subscriber of globalSubscribers) {
+    try {
+      subscriber(ballEvent, channelId);
+    } catch {
+      console.error("[ball-events] background subscriber failed");
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { config as loadEnv } from "dotenv";
 import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
+import BallCommentary from "../src/models/BallCommentary.js";
 import BallEvent from "../src/models/BallEvent.js";
 import ChatMessage from "../src/models/ChatMessage.js";
 import Match from "../src/models/Match.js";
@@ -191,7 +192,14 @@ async function initializeTestDatabase() {
     await User.init();
 
     stage = "initializing match, ball, prediction, and chat indexes";
-    await Promise.all([Match.init(), BallEvent.init(), Prediction.init(), ChatMessage.init()]);
+    // Every attempt settles before a failure reaches the cleanup below.
+    const results = await Promise.allSettled(
+      [Match, BallEvent, Prediction, ChatMessage, BallCommentary].map(async (model) => model.init())
+    );
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) {
+      throw failure.reason;
+    }
 
     if (shutdownRequested) {
       throw new Error("Test database setup was cancelled during teardown");

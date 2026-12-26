@@ -49,8 +49,17 @@ There is no match-detail endpoint. Match detail is assembled from the actual mat
 - The ball feed loads history first, then opens `/ws?matchId=<id>&since=<last-processed-seq>`.
 - Events are processed in sequence order. Duplicate or stale sequences are ignored; a sequence gap is recovered with ball history before the stream advances.
 - Disconnections reconnect with bounded exponential delay from one to thirty seconds. Reconnect resumes from the last processed sequence; sockets and timers are cleaned up when the match page unmounts.
+- A second socket, `/ws/commentary?matchId=<id>` (no `since`, so each connection gets the full replay window), starts alongside the ball socket. It has its own backoff and timers, and its failures neither interrupt ball updates nor change the live-feed status shown.
 - Runs and wicket totals are derived from recorded events. The UI labels event counts and event-reported innings/over/ball context; it does not calculate official overs or run rate because `BallEvent` has no legal-delivery indicator.
 - Chat loads the latest history page, supports older-page cursors, reconnects to its receive-only WebSocket, refreshes history after connection, and deduplicates POST/WS/history copies by message ID. Authors and timestamps come from server DTOs.
+
+### Ball commentary
+
+- Each feed entry shows its commentary, labelled `AI` or `Auto` (fallback). Without one it shows a pending message until the ball is 30 seconds old, then an unavailable message. Late commentary replaces either.
+- Commentary is kept in a map by `seq`, separate from ball objects. It comes from ball history and `/ws/commentary` frames (ball frames carry none) and may arrive before or after its ball. The first record per `seq` wins.
+- On each connection of either socket, and again once a ball socket has stayed open for 10 seconds (after its replay has usually arrived), the client requests a reconciliation: a history request starting at the oldest unresolved ball on screen. This runs outside live ball processing, with one request in flight and one shared follow-up, a 30-second timeout, and retries after 5, 15 and 45 seconds.
+- History is requested in pages of 1,000 (`limit`, `hasMore`, `nextSince`), both for ball recovery and commentary reconciliation; the server default without `limit` is 100. Recovery reads every page; reconciliation stops once every ball on screen has commentary or is settled. Balls still missing commentary 10 minutes behind the newest ball in a page are not requested again.
+- `/matches/demo` uses the same page and components as other matches. The feed keeps and renders the latest 200 balls; the header shows how many of the total. Score totals are accumulated from every ball as it is processed. Commentary outside that window is discarded.
 
 ### Prediction and simulation behavior
 
@@ -58,6 +67,8 @@ There is no match-detail endpoint. Match detail is assembled from the actual mat
 - Simulation accepts 1–30 ordered events and sends exactly `innings`, `over`, `ball`, `runs`, and `wicket` per event. The client validates values, requires confirmation, blocks duplicate submission, never retries, and explains that partial commits may already be visible.
 
 ## Phase 9 integration review
+
+This review predates the demo match and commentary.
 
 The frontend services, auth handling, page/hook behavior, and WebSocket URLs were compared with the existing Express routes, validators, DTOs, and handlers. No demonstrable API or WebSocket contract mismatch was found, so no application code change was necessary. This was a source-level compatibility review; it does not establish that live API workflows succeeded.
 
@@ -70,7 +81,8 @@ The backend was not started because its normal startup initializes Mongoose mode
 - No backend match-detail endpoint or team DTO exists; no unsupported teams, fixtures, or score fields are fabricated.
 - Official overs and run rate are not calculated because legal deliveries cannot be distinguished from wides/no-balls in the current event schema.
 - Chat live fan-out is process-local on the backend; chat history is used for recovery after reconnect.
-- Profile/history features and AI commentary are not implemented; the project currently has no corresponding API contracts, and commentary remains deferred.
+- Profile/history features are not implemented; the project currently has no corresponding API contracts.
+- Commentary has not been verified in a browser; see [ARCHITECTURE.md](./ARCHITECTURE.md#demo-match-and-ball-commentary) for its limitations.
 - Phase 9 end-to-end integration and Phase 10 test/deployment work remain separate phases.
-- No frontend test runner is configured. Phase 8 adds no test dependencies and does not run Jest or database-dependent test suites. Verification results are recorded in `PROJECT_CHECKLIST.md`.
+- No frontend test runner or React test environment is configured. The pure feed, paging and reconciliation modules have Jest tests in `server/test/clientReconciliation.unit.test.js` (not yet run); the hook's socket handling and the page are not covered.
 - The current frontend production build passed. Browser-based runtime workflows, including signup/login, live WebSockets, chat, Q&A, predictions, leaderboard, and admin simulation, remain not verified through an actual browser session.

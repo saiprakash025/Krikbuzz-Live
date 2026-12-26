@@ -2,8 +2,11 @@ import { afterEach, expect, jest, test } from "@jest/globals";
 import mongoose from "mongoose";
 import readEnvironment from "../src/config/env.js";
 import { connectDatabase } from "../src/config/database.js";
+import BallCommentary from "../src/models/BallCommentary.js";
 import BallEvent from "../src/models/BallEvent.js";
+import ChatMessage from "../src/models/ChatMessage.js";
 import Match from "../src/models/Match.js";
+import Prediction from "../src/models/Prediction.js";
 import User from "../src/models/User.js";
 
 const testUri = "mongodb://127.0.0.1:27017/krickbuzz_live_test";
@@ -105,6 +108,9 @@ test.each([
   const userInit = jest.spyOn(User, "init").mockResolvedValue();
   const matchInit = jest.spyOn(Match, "init").mockResolvedValue();
   const ballEventInit = jest.spyOn(BallEvent, "init").mockResolvedValue();
+  const otherInits = [Prediction, ChatMessage, BallCommentary].map((model) =>
+    jest.spyOn(model, "init").mockResolvedValue()
+  );
 
   await connectDatabase(uri, databaseName);
 
@@ -115,6 +121,64 @@ test.each([
   expect(userInit).toHaveBeenCalledTimes(1);
   expect(matchInit).toHaveBeenCalledTimes(1);
   expect(ballEventInit).toHaveBeenCalledTimes(1);
+  for (const init of otherInits) {
+    expect(init).toHaveBeenCalledTimes(1);
+  }
+});
+
+test.each([
+  [applicationUri, "krickbuzz_live"],
+  [testUri, "krickbuzz_live_test"]
+])("a failed index build disconnects and hides the driver message (%s)", async (uri, databaseName) => {
+  jest.spyOn(mongoose, "connect").mockImplementation(async (_mongoUri, options) => {
+    Object.defineProperty(mongoose.connection, "db", {
+      configurable: true,
+      value: { databaseName: options.dbName }
+    });
+    return mongoose;
+  });
+  const disconnectSpy = jest.spyOn(mongoose, "disconnect").mockResolvedValue(mongoose);
+  for (const model of [User, Match, BallEvent, Prediction, ChatMessage]) {
+    jest.spyOn(model, "init").mockResolvedValue();
+  }
+  jest.spyOn(BallCommentary, "init").mockRejectedValue(new Error("duplicate value: private"));
+
+  await expect(connectDatabase(uri, databaseName)).rejects.toThrow(/^Database startup failed$/);
+  expect(disconnectSpy).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  [applicationUri, "krickbuzz_live"],
+  [testUri, "krickbuzz_live_test"]
+])("disconnect waits for index builds still pending after a failure (%s)", async (uri, databaseName) => {
+  jest.spyOn(mongoose, "connect").mockImplementation(async (_mongoUri, options) => {
+    Object.defineProperty(mongoose.connection, "db", {
+      configurable: true,
+      value: { databaseName: options.dbName }
+    });
+    return mongoose;
+  });
+  const disconnectSpy = jest.spyOn(mongoose, "disconnect").mockResolvedValue(mongoose);
+  let finishPending;
+  const pending = new Promise((resolve) => {
+    finishPending = resolve;
+  });
+  jest.spyOn(User, "init").mockRejectedValue(new Error("duplicate value: private"));
+  jest.spyOn(Match, "init").mockReturnValue(pending);
+  for (const model of [BallEvent, Prediction, ChatMessage, BallCommentary]) {
+    jest.spyOn(model, "init").mockResolvedValue();
+  }
+
+  const rejection = expect(connectDatabase(uri, databaseName)).rejects.toThrow(
+    /^Database startup failed$/
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(Match.init).toHaveBeenCalledTimes(1);
+  expect(disconnectSpy).not.toHaveBeenCalled();
+
+  finishPending();
+  await rejection;
+  expect(disconnectSpy).toHaveBeenCalledTimes(1);
 });
 
 test("a connected database mismatch disconnects before initializing indexes", async () => {

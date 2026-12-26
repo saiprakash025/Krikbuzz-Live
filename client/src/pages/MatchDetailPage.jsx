@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Activity, ArrowLeft, CircleDot, Radio, ShieldCheck } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
+import BallCommentary from "../components/BallCommentary.jsx";
 import {
   AskPanel,
   ChatPanel,
@@ -22,18 +23,6 @@ function statusClass(status = "") {
   return "status-upcoming";
 }
 
-function buildInningsScore(balls) {
-  const innings = new Map();
-  for (const event of balls) {
-    const current = innings.get(event.data.innings) || { runs: 0, wickets: 0, events: 0 };
-    current.runs += event.data.runs;
-    current.wickets += event.data.wicket ? 1 : 0;
-    current.events += 1;
-    innings.set(event.data.innings, current);
-  }
-  return [...innings.entries()].sort(([left], [right]) => left - right);
-}
-
 function LiveState({ status }) {
   const isLive = status === "live";
   return (
@@ -47,9 +36,13 @@ function LiveState({ status }) {
 export default function MatchDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
-  const { match, balls, loading, error, liveStatus, retry } = useLiveMatch(id);
+  const { match, balls, totalBalls, score, commentaryBySeq, loading, error, liveStatus, retry } =
+    useLiveMatch(id);
   const latestEvent = balls[balls.length - 1] || null;
-  const scoreByInnings = useMemo(() => buildInningsScore(balls), [balls]);
+  const scoreByInnings = useMemo(
+    () => [...score.entries()].sort(([left], [right]) => left - right),
+    [score]
+  );
 
   if (loading) {
     return <LoadingState label="Loading match centre..." />;
@@ -108,7 +101,10 @@ export default function MatchDetailPage() {
                     <p aria-label={`${score.runs} runs and ${score.wickets} wickets`} className="mt-1 text-3xl font-semibold tabular-nums text-white">
                       {score.runs}<span className="mx-1 text-white/35">/</span>{score.wickets}
                     </p>
-                    <p className="mt-1 text-xs text-white/45">{score.events} recorded events · not an official over count</p>
+                    <p className="mt-1 text-xs text-white/55">
+                      {Math.floor(score.legalBalls / 6)}.{score.legalBalls % 6} overs · {score.events} deliveries
+                      · run rate {score.legalBalls ? (score.runs * 6 / score.legalBalls).toFixed(2) : "0.00"}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -136,7 +132,9 @@ export default function MatchDetailPage() {
               <p className="panel-eyebrow">Chronological feed</p>
               <h2 id="event-history-title">Ball-by-ball events</h2>
             </div>
-            <span className="text-xs tabular-nums text-white/45">{balls.length} total</span>
+            <span className="text-xs tabular-nums text-white/45">
+              {totalBalls > balls.length ? `latest ${balls.length} of ${totalBalls}` : `${totalBalls} total`}
+            </span>
           </div>
           {balls.length === 0 ? (
             <p className="text-sm text-white/55">Event history will appear here when the first ball is recorded.</p>
@@ -150,8 +148,16 @@ export default function MatchDetailPage() {
                       Innings {event.data.innings} · over {event.data.over} · ball {event.data.ball}
                     </p>
                     <p className="mt-1 text-xs text-white/50">
-                      {event.data.runs} runs{event.data.wicket ? " · wicket recorded" : ""}
+                      {event.data.runs} team runs
+                      {event.data.extraType && event.data.extraType !== "none"
+                        ? ` · ${event.data.extraType} (${event.data.extraRuns} extra)`
+                        : ""}
+                      {event.data.wicket ? " · wicket recorded" : ""}
                     </p>
+                    <BallCommentary
+                      commentary={commentaryBySeq.get(event.seq)}
+                      createdAt={event.createdAt}
+                    />
                   </div>
                   <time className="hidden text-[10px] text-white/35 sm:block" dateTime={event.createdAt}>
                     {new Date(event.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}

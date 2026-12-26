@@ -4,17 +4,18 @@ import BallEvent from "../models/BallEvent.js";
 import Match from "../models/Match.js";
 import { publishChatMessage } from "../realtime/chatHub.js";
 import AppError from "../utils/AppError.js";
+import { playerStatistics } from "../utils/playerStats.js";
 import { assertMatchExists } from "./match.service.js";
 import {
   answerMatchQuestion,
   moderateChatMessage
 } from "./gemini.service.js";
 
-function toPublicChatMessage(message, user) {
+function toPublicChatMessage(message, user, publicMatchId) {
   const author = user || message.userId;
   return {
     id: String(message._id),
-    matchId: String(message.matchId),
+    matchId: String(publicMatchId ?? message.matchId),
     user: {
       id: String(author?._id || message.userId),
       name: author?.name || "Former user"
@@ -24,7 +25,11 @@ function toPublicChatMessage(message, user) {
   };
 }
 
-export async function getChatHistory(matchId, { before, limit }) {
+export async function getChatHistory(
+  matchId,
+  { before, limit },
+  { publicMatchId } = {}
+) {
   await assertMatchExists(matchId);
 
   const filter = { matchId };
@@ -54,7 +59,7 @@ export async function getChatHistory(matchId, { before, limit }) {
 
   return {
     messages: page.reverse().map((message) =>
-      toPublicChatMessage(message, message.userId)
+      toPublicChatMessage(message, message.userId, publicMatchId)
     ),
     nextCursor
   };
@@ -65,7 +70,8 @@ export async function sendChatMessage(
   userId,
   userName,
   text,
-  apiKey
+  apiKey,
+  { publicMatchId } = {}
 ) {
   await assertMatchExists(matchId);
 
@@ -77,11 +83,12 @@ export async function sendChatMessage(
   const [createdMessage] = await ChatMessage.create([
     { matchId, userId, text }
   ]);
-  const message = toPublicChatMessage(createdMessage, {
-    _id: userId,
-    name: userName
-  });
-  publishChatMessage(message);
+  const message = toPublicChatMessage(
+    createdMessage,
+    { _id: userId, name: userName },
+    publicMatchId
+  );
+  publishChatMessage(message, String(matchId));
   return message;
 }
 
@@ -103,7 +110,16 @@ export async function askMatchQuestion(matchId, question, apiKey) {
         $group: {
           _id: "$data.innings",
           totalRuns: { $sum: "$data.runs" },
-          recordedDeliveries: { $sum: 1 }
+          recordedDeliveries: { $sum: 1 },
+          legalBalls: {
+            $sum: {
+              $cond: [
+                { $in: ["$data.extraType", ["wide", "no-ball"]] },
+                0,
+                1
+              ]
+            }
+          }
         }
       },
       { $sort: { _id: 1 } }
@@ -114,13 +130,21 @@ export async function askMatchQuestion(matchId, question, apiKey) {
     throw new AppError(404, "MATCH_NOT_FOUND", "Match not found");
   }
 
+  const allBalls = await BallEvent.find({ matchId }).select("data").lean();
+
   const answer = await answerMatchQuestion(apiKey, question, {
     match: { name: match.name, status: match.status },
     inningsStatistics: inningsStatistics.map((statistics) => ({
       innings: statistics._id,
       totalRuns: statistics.totalRuns,
-      recordedDeliveries: statistics.recordedDeliveries
+      recordedDeliveries: statistics.recordedDeliveries,
+      legalBalls: statistics.legalBalls,
+      overs: `${Math.floor(statistics.legalBalls / 6)}.${statistics.legalBalls % 6}`,
+      runRate: statistics.legalBalls > 0
+        ? Number((statistics.totalRuns * 6 / statistics.legalBalls).toFixed(2))
+        : 0
     })),
+    playerStatistics: playerStatistics(allBalls.map((event) => event.data)),
     recentBalls: recentEvents.reverse().map((event) => ({
       seq: event.seq,
       ...event.data

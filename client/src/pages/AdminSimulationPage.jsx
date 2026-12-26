@@ -7,7 +7,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { FormError, PageHeading } from "../components/Shared.jsx";
 
 function blankEvent() {
-  return { innings: "1", over: "1", ball: "1", runs: "0", wicket: false };
+  return { innings: "1", over: "1", ball: "1", runs: "0", extraType: "none", extraRuns: "0", wicket: false };
 }
 
 function toSimulationEvents(formEvents) {
@@ -16,16 +16,20 @@ function toSimulationEvents(formEvents) {
     const over = Number(event.over);
     const ball = Number(event.ball);
     const runs = Number(event.runs);
+    const extraRuns = Number(event.extraRuns);
     if (
       !Number.isSafeInteger(innings) || innings < 1 ||
       !Number.isSafeInteger(over) || over < 1 ||
       !Number.isSafeInteger(ball) || ball < 1 ||
       !Number.isSafeInteger(runs) || runs < 0 ||
+      !Number.isSafeInteger(extraRuns) || extraRuns < 0 || extraRuns > runs ||
+      !["none", "wide", "no-ball", "bye", "leg-bye"].includes(event.extraType) ||
+      (event.extraType === "none" ? extraRuns !== 0 : extraRuns < 1) ||
       typeof event.wicket !== "boolean"
     ) {
       throw new Error("Every event needs positive innings, over, and ball values, non-negative runs, and a wicket choice.");
     }
-    return { innings, over, ball, runs, wicket: event.wicket };
+    return { innings, over, ball, runs, extraType: event.extraType, extraRuns, wicket: event.wicket };
   });
 }
 
@@ -134,8 +138,8 @@ export default function AdminSimulationPage() {
           {events.map((event, index) => (
             <fieldset className="simulation-event" key={index}>
               <legend className="px-1 text-xs font-semibold text-white/65">Event {index + 1}</legend>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                {["innings", "over", "ball", "runs"].map((field) => (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+                {["innings", "over", "ball", "runs", "extraRuns"].map((field) => (
                   <label className="block text-xs font-medium capitalize text-white/65" key={field}>
                     {field}
                     <input
@@ -149,6 +153,16 @@ export default function AdminSimulationPage() {
                     />
                   </label>
                 ))}
+                <label className="block text-xs font-medium text-white/65">
+                  Extra type
+                  <select className="field-input mt-1.5" onChange={(inputEvent) => updateEvent(index, "extraType", inputEvent.target.value)} value={event.extraType}>
+                    <option value="none">None</option>
+                    <option value="wide">Wide</option>
+                    <option value="no-ball">No-ball</option>
+                    <option value="bye">Bye</option>
+                    <option value="leg-bye">Leg-bye</option>
+                  </select>
+                </label>
                 <label className="flex items-center gap-2 self-end rounded-xl border border-white/10 bg-pitch-950/70 px-3 py-3 text-sm text-white/75">
                   <input
                     checked={event.wicket}
@@ -172,7 +186,7 @@ export default function AdminSimulationPage() {
           ))}
         </div>
         <p className="mt-4 text-xs leading-5 text-white/45">
-          Each event contains only innings, over, ball, runs, and wicket. The backend enforces administrator access.
+          Runs means total team runs on the delivery (including extras). Extra runs are the portion not credited to the batter; wides and no-balls do not count as legal balls. The backend enforces administrator access.
         </p>
         <div className="mt-5 space-y-3">
           <FormError>{error}</FormError>

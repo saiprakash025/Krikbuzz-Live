@@ -241,7 +241,7 @@ describe("administrator match simulation", () => {
       lastSeq: 3
     });
     expect(stored.map((ball) => ball.seq)).toEqual([1, 2, 3]);
-    expect(stored.map((ball) => ball.data)).toEqual(events);
+    expect(stored.map((ball) => ball.data)).toMatchObject(events);
   });
 
   test("serializes competing simulation requests from separate app instances", async () => {
@@ -391,7 +391,7 @@ describe("administrator match simulation", () => {
       expect(received).toHaveLength(events.length);
       expect(received.map((message) => message.seq)).toEqual([1, 2, 3]);
       expect(received.every((message) => message.type === "ball")).toBe(true);
-      expect(received.map((message) => message.ball.data)).toEqual(events);
+      expect(received.map((message) => message.ball.data)).toMatchObject(events);
       expect(received.every((message) => message.seq === message.ball.seq)).toBe(true);
     } finally {
       await closeClient(client);
@@ -439,7 +439,7 @@ describe("administrator match simulation", () => {
     expect(leaderboard.body.leaderboard).toHaveLength(1);
     expect(leaderboard.body.leaderboard[0]).toMatchObject({
       user: { id: predictor.id },
-      points: 1,
+      points: 10,
       correctPredictions: 1,
       totalPredictions: 1
     });

@@ -55,9 +55,9 @@ Only mark a task complete after it has actually been completed and verified. Lat
 - [x] Test validation, authentication, cutoff/duplicate behavior, transaction races, scoring/finalization and leaderboard ordering.
 - [x] Update the API contract and architecture documentation for verified Phase 5 behavior.
 
-## 6. Chat & AI Integration — IMPLEMENTED; VERIFICATION INCOMPLETE
+## 6. Chat & AI Integration — IMPLEMENTED; FEATURE TESTS AND FULL SUITE PASSED
 
-The focused chat API suite passes. Chat WebSocket delivery/cleanup tests and the full backend regression are not verified because test database connectivity is intermittent.
+The chat API and WebSocket tests passed in the December 26 complete backend run. Earlier complete runs included a chat-suite Atlas server-selection failure; that historical limitation is preserved in Phase 10 below.
 
 - [x] Document project chat history and realtime delivery contracts.
 - [x] Implement match chat POST with `{ "text": "..." }`.
@@ -65,10 +65,10 @@ The focused chat API suite passes. Chat WebSocket delivery/cleanup tests and the
 - [x] Implement AI assistant POST with `{ "question": "..." }` and `{ "answer": "..." }`.
 - [x] Keep Gemini credentials server-side; test safe provider failure and rate limits.
 - [x] Add cumulative innings context to Q&A without changing the BallEvent schema or public API.
-- [ ] Verify chat WebSocket delivery, disconnect/shutdown cleanup, and ball-stream regression.
+- [x] Verify chat WebSocket delivery, disconnect/shutdown cleanup, and ball-stream regression in the complete backend run.
 - [ ] AI commentary remains deferred until its trigger and protocol are approved.
 
-## 7. Admin Match Simulation — IMPLEMENTED; TEST VERIFICATION INCOMPLETE
+## 7. Admin Match Simulation — IMPLEMENTED; FEATURE TESTS AND FULL SUITE PASSED
 
 - [x] Confirm and document the synchronous simulation request and response shapes.
 - [x] Enforce administrator authorization server-side using the database-backed user role.
@@ -77,7 +77,7 @@ The focused chat API suite passes. Chat WebSocket delivery/cleanup tests and the
 - [x] Rate-limit simulation requests to 5 per IP per minute.
 - [x] Report database-verified progress or explicitly unknown progress on failure; do not retry or replay.
 - [x] Document manual stale-lock recovery; locks are never automatically expired or cleared.
-- [ ] Run the authored auth, validation, concurrency, partial failure, WebSocket exactly-once ordering, prediction cutoff, leaderboard, and rate-limit tests in Phase 10. Earlier attempts were incomplete: one run had 17 passing tests and a rate-limit test timeout; a later attempt could not connect to the guarded test database. No test suite is claimed as verified.
+- [x] Run the authored auth, validation, concurrency, partial failure, WebSocket exactly-once ordering, prediction cutoff, leaderboard, and rate-limit tests in Phase 10. Earlier runs had isolated timeout and Atlas failures; a December 26 complete run passed all 7 suites and 99 tests. See Phase 10.
 
 ## 8. Complete Frontend Development — IMPLEMENTED; BUILD AND STATIC CHECKS VERIFIED
 
@@ -94,7 +94,7 @@ The focused chat API suite passes. Chat WebSocket delivery/cleanup tests and the
 - [x] Local Vite development server responds with HTTP 200 at `/`.
 - No frontend test runner is configured. No tests were authored or executed for Phase 8; Jest and database-dependent suites were not run.
 - No automated browser visual/responsive inspection was performed.
-- AI commentary, profile/history features without APIs, and match-management administration remain out of scope. Phase 9 integration and Phase 10 testing/deployment remain incomplete.
+- AI commentary, profile/history features without APIs, and match-management administration remain out of scope. Phase 9 integration remains incomplete; Phase 10 status is recorded below.
 
 ## 9. Frontend-Backend Integration — CODE INTEGRATION VERIFIED; RUNTIME VERIFICATION INCOMPLETE
 
@@ -109,16 +109,34 @@ The focused chat API suite passes. Chat WebSocket delivery/cleanup tests and the
 - [x] Inspect Vite proxy configuration: `/api` targets `http://localhost:3000`, and `/ws` targets the same host with WebSocket proxying enabled.
 - [ ] Verify the proxy against the actual backend: `GET /api/health` through Vite returned HTTP 500 because the upstream connection to port 3000 was refused. The `/ws` proxy was not runtime-tested because no backend was available.
 - No backend server was started. `server/src/config/database.js` calls `User.init()`, `Match.init()`, and `BallEvent.init()` during startup, which can create or reconcile indexes on the configured Atlas database.
-- No signup, chat, prediction, Q&A, or simulation writes were submitted; no database records or indexes were created, modified, or deleted by this work. Database-backed verification is deferred until a disposable local test database is established and specific writes are explicitly approved.
-- MongoDB connectivity was not tested; no database connection failure was observed. The backend was intentionally not started under the Atlas safety restriction.
-- No demonstrated integration mismatch required a code change. `git diff --check` passed for the documentation changes. Phase 10 remains not started.
+- During Phase 9, no signup, chat, prediction, Q&A, or simulation writes were submitted, and no database records or indexes were created, modified, or deleted. Phase 10 test-database activity is recorded below.
+- MongoDB connectivity was not tested during Phase 9. Phase 10 connection-only probes succeeded, but a later Jest suite encountered a MongoDB server-selection failure; see Phase 10.
+- No demonstrated integration mismatch required a code change. `git diff --check` passed for the documentation changes. Backend regression and Gemini verification status are recorded below.
 
-## 10. Testing, Documentation & Deployment — NOT STARTED
+## 10. Testing, Documentation & Deployment — IMPLEMENTATION VERIFIED; DEPLOYMENT NOT STARTED
 
-- [ ] Add/run backend tests with Jest and Supertest.
-- [ ] Add/run standard WebSocket protocol and reconnect tests.
-- [ ] Add/run relevant frontend tests and accessibility checks.
-- [ ] Update documentation and checklist from verified behavior only.
+- [x] Execute the complete backend Jest suite sequentially and record each actual result below.
+- [x] Run the WebSocket protocol, reconnect, chat-delivery, cleanup, and shutdown integration tests.
+- [x] Establish a fully green complete backend regression suite on December 26, 2026.
+- [ ] Add/run frontend tests and accessibility checks; no frontend test runner is configured, and no browser/runtime workflow was exercised.
+- [x] Update this checklist with verified results and explicit limitations.
 - [ ] Review dependency/security configuration and secret handling.
 - [ ] Configure deployment only after separately approved deployment work.
 - [ ] Verify production build and deployment environment without exposing secrets.
+
+### Phase 10 execution record
+
+- Database safety: before each complete suite, a connection-only preflight loaded only `MONGODB_TEST_URI`, validated `krickbuzz_live_test`, connected, verified the selected database, and disconnected. All preflights succeeded. No `MONGODB_URI` fallback or normal application startup was used. Jest setup initialized test-database model indexes and cleared registered test collections; the user confirmed this test database was disposable. No production database or indexes were touched.
+- Complete backend command: `npm test --workspace server` (the existing watchdog runs Jest with `--runInBand`). Each complete run discovered 7 suites and 99 tests; no tests were skipped.
+  - Run 1: 3 suites passed, 4 failed; 95 passed, 4 failed. Failures were a WebSocket unsubscribe assertion race, a prediction API test's 5-second limit, and cleanup-hook timeouts in auth and chat.
+  - Focused verification: 4 selected regression tests passed; 60 other tests were intentionally filtered out.
+  - Run 2: 6 suites passed, 1 failed; 98 passed, 1 failed. The remaining failure was a prediction-scoring test exceeding the default 5-second limit.
+  - Focused verification: the prediction-scoring case passed; 10 other tests were intentionally filtered out.
+  - Run 3: 6 suites passed, 1 failed; 82 passed, 17 failed. The chat suite could not complete setup after a sanitized `MongooseServerSelectionError` while connecting to the test database. The preceding connection-only preflight had succeeded. Further database test attempts were stopped as required.
+  - December 26, 2026 latest full run: 7 suites passed, 7 total; 99 tests passed, 99 total; 0 failures; 0 skipped; runtime 164.881 seconds. Passing suites were chat, auth, simulation, predictions, matches, websocket, and setup.
+- Test-only corrections: cleanup hooks now have a 30-second bound, based on a prior measured cleanup duration of 21.84 seconds; the two slow prediction integration cases have explicit 15-second limits. The chat WebSocket cleanup test now waits for the asynchronous server-side close handler. No production code or API contract changed.
+- Gemini migration: the direct REST service model identifier was changed from `gemini-2.5-flash` to `gemini-3.5-flash-lite`. Existing public interfaces, REST endpoint structure, timeout, response parsing, and safe error mapping remain in place. A direct mocked service suite passed 6 tests in 14.685 seconds. Existing chat-route integration tests were not rerun for this migration.
+- Live Gemini verification: after migration, one harmless direct Q&A request returned HTTP 200 and a usable parsed text response. One harmless direct moderation request did not provide an observable provider HTTP status and was fail-closed with `AI_UNAVAILABLE`/503; no repeated request or live blocked-message check was performed.
+- Frontend: `npm run build --workspace client` passed. `node --check` passed for 58 JavaScript files, and `git diff --check` passed before this checklist update. Source review found the `ProtectedRoute` `user` reference and the requested auth/API/live-event/prediction/leaderboard/chat/Q&A/simulation paths. No automated frontend tests, accessibility suite, or browser runtime test was available or performed.
+- Security review: source-level review found no confirmed critical, high, medium, or low-severity vulnerability. This does not replace runtime penetration testing or deployment-provider configuration checks.
+- Readiness: the backend suite is green, the frontend production build passes, and the Gemini migration is mocked and partially live-verified. Browser runtime testing, live moderation verification, deployment configuration, and production smoke testing remain uncompleted. The app was not started against production; no deployment, commit, or push occurred.

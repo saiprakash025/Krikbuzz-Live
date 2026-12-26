@@ -35,7 +35,10 @@ const predictionSchema = new mongoose.Schema(
       enum: predictionBuckets,
       required: true,
       immutable: true
-    }
+    },
+    // Set before the balls of an old demo innings are deleted.
+    settledPoints: { type: Number },
+    settledExact: { type: Boolean }
   },
   {
     timestamps: { createdAt: true, updatedAt: false },
