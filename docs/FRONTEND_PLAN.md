@@ -73,3 +73,4 @@ The backend was not started because its normal startup initializes Mongoose mode
 - Profile/history features and AI commentary are not implemented; the project currently has no corresponding API contracts, and commentary remains deferred.
 - Phase 9 end-to-end integration and Phase 10 test/deployment work remain separate phases.
 - No frontend test runner is configured. Phase 8 adds no test dependencies and does not run Jest or database-dependent test suites. Verification results are recorded in `PROJECT_CHECKLIST.md`.
+- The current frontend production build passed. Browser-based runtime workflows, including signup/login, live WebSockets, chat, Q&A, predictions, leaderboard, and admin simulation, remain not verified through an actual browser session.

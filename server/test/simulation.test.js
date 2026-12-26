@@ -129,7 +129,7 @@ beforeAll(async () => {
   await startTestDatabase();
 }, 45000);
 
-afterEach(clearTestDatabase, 15000);
+afterEach(clearTestDatabase, 30000);
 
 afterAll(stopTestDatabase, 16000);
 

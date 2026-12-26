@@ -23,7 +23,7 @@ function closeHttpServer(server) {
 async function startServer() {
   try {
     const config = readEnvironment();
-    await connectDatabase(config.mongoUri);
+    await connectDatabase(config.mongoUri, config.databaseName);
 
     const httpServer = createServer(createApp(config));
     const closeWebSocketServer = attachWebSocketServer(httpServer);

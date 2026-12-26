@@ -191,6 +191,22 @@ async function closeClient(client) {
   await closed;
 }
 
+function waitForCondition(predicate, timeoutMs = 1000) {
+  return new Promise((resolve, reject) => {
+    const startedAt = Date.now();
+    const check = () => {
+      if (predicate()) {
+        resolve();
+      } else if (Date.now() - startedAt >= timeoutMs) {
+        reject(new Error("Timed out waiting for WebSocket cleanup"));
+      } else {
+        setTimeout(check, 5);
+      }
+    };
+    check();
+  });
+}
+
 let testServer;
 
 beforeAll(async () => {
@@ -204,7 +220,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await testServer?.close();
   await clearTestDatabase();
-}, 15000);
+}, 30000);
 
 afterAll(stopTestDatabase, 16000);
 
@@ -553,6 +569,7 @@ describe("match ball WebSocket", () => {
       expect(activeSubscriptions.size).toBe(1);
       await closeClient(client);
 
+      await waitForCondition(() => unsubscribeCalls === 1);
       expect(activeSubscriptions.size).toBe(0);
       expect(unsubscribeCalls).toBe(1);
     });

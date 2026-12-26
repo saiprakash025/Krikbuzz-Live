@@ -75,7 +75,7 @@ afterEach(async () => {
   global.fetch = originalFetch;
   app.locals.config.nodeEnv = "test";
   app.locals.config.geminiApiKey = originalGeminiApiKey;
-});
+}, 30000);
 
 afterAll(stopTestDatabase, 16000);
 

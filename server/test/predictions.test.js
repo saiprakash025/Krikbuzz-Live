@@ -61,7 +61,7 @@ beforeAll(async () => {
   await startTestDatabase();
 }, 45000);
 
-afterEach(clearTestDatabase, 15000);
+afterEach(clearTestDatabase, 30000);
 
 afterAll(stopTestDatabase, 16000);
 
@@ -103,7 +103,7 @@ describe("prediction API", () => {
     expect(duplicate.body.error.code).toBe("PREDICTION_EXISTS");
     expect(adminResponse.status).toBe(201);
     expect(await Prediction.countDocuments({ matchId: match.id })).toBe(2);
-  });
+  }, 15000);
 
   test.each([
     ["unsupported bucket", { innings: 1, over: 1, bucket: "6+" }],
@@ -221,7 +221,7 @@ describe("prediction API", () => {
         .filter((row) => row.user.id !== users[2].id)
         .every((row) => row.points === 0)
     ).toBe(true);
-  });
+  }, 15000);
 
   test("a higher innings finalizes the previous innings and public reads handle missing matches", async () => {
     const match = await Match.create({ name: "Test Match", status: "live" });

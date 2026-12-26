@@ -2,7 +2,7 @@
 
 KRiKBUZZ LIVE (`krickbuzz-live`) is a mobile-first cricket web application project. Its planned product features include live scores, ball-by-ball updates, over predictions, fan chat, AI assistance/commentary, and an administrator match simulator.
 
-> **Current status:** Phases 1–5 are complete. Phase 6 chat and Gemini Q&A features are implemented; the focused chat API suite passes, but chat WebSocket verification and the full backend regression remain unverified because test database connectivity is intermittent. AI commentary and administration are deferred. The React/Vite client remains a starter shell.
+> **Current status:** The backend implementation is complete through the phase scope, and the December 26, 2026 full backend regression passed 7 suites and 99 tests. The React/Vite client has a production build. Gemini uses `gemini-3.5-flash-lite` for direct REST requests. Live Q&A was verified after migration; live moderation verification remains partially unverified. Browser runtime testing and deployment have not been completed.
 
 ## Technology
 
@@ -25,7 +25,7 @@ npm install
 ```
 
 The backend now connects to MongoDB. Configure its required environment variables using safe local settings; do not use production credentials for tests.
-For chat moderation and match Q&A, set `GEMINI_API_KEY` in the backend's ignored `server/.env` file. The server starts without it, but AI requests and chat sends fail safely with a service-unavailable response until it is configured. The key is used only by the backend.
+For chat moderation and match Q&A, set `GEMINI_API_KEY` in the backend's ignored `server/.env` file. The server starts without it, but AI requests and chat sends fail safely with a service-unavailable response until it is configured. The key is used only by the backend and is sent to the Gemini Developer API through the request header, never in a URL or frontend bundle.
 
 ## Start the frontend
 
@@ -46,6 +46,15 @@ npm run dev:server
 ```
 
 The server listens on port `3000` by default. To change it locally, copy `server/.env.example` to `server/.env` and set `PORT`. Never commit `.env` or put real credentials in chat.
+
+For local browser integration testing against the disposable test database, configure `MONGODB_TEST_URI` in `server/.env` to target `krickbuzz_live_test`. Enable the mode explicitly in a PowerShell terminal at the repository root:
+
+```powershell
+$env:LOCAL_INTEGRATION_TEST_MODE = "true"
+npm run dev:server
+```
+
+Stop the server with `Ctrl+C`. The mode requires `MONGODB_TEST_URI` and never falls back to `MONGODB_URI`; it does not clear or seed data during startup. Close this terminal or run `Remove-Item Env:LOCAL_INTEGRATION_TEST_MODE` before starting the backend normally.
 
 Check the health endpoint:
 

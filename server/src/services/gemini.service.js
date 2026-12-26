@@ -1,6 +1,6 @@
 import AppError from "../utils/AppError.js";
 
-const modelName = "gemini-2.5-flash";
+const modelName = "gemini-3.5-flash-lite";
 const requestTimeoutMs = 8000;
 const maxResponseBytes = 65536;
 const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
@@ -17,10 +17,20 @@ function timeoutError(error) {
   return error?.name === "TimeoutError" || error?.name === "AbortError";
 }
 
+function reportProviderFailure(category, status) {
+  const diagnostic = { category };
+  if (Number.isInteger(status)) {
+    diagnostic.status = status;
+  }
+  console.error(`[gemini] ${JSON.stringify(diagnostic)}`);
+}
+
 function throwProviderError(error) {
   if (timeoutError(error)) {
+    reportProviderFailure("timeout_or_abort");
     throw new AppError(504, "AI_TIMEOUT", "AI service timed out");
   }
+  reportProviderFailure("network_fetch_failure");
   throw unavailableError();
 }
 
@@ -51,6 +61,7 @@ async function generateText(apiKey, prompt, jsonResponse = false) {
   }
 
   if (!response.ok) {
+    reportProviderFailure("provider_http_error", response.status);
     throw unavailableError();
   }
 

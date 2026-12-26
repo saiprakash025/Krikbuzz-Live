@@ -4,7 +4,8 @@ export async function simulateMatch(request, response, next) {
   try {
     const result = await simulationService.simulateMatch(
       request.params.id,
-      request.body.events
+      request.body.events,
+      { geminiApiKey: request.app.locals.config.geminiApiKey }
     );
     response.status(201).json(result);
   } catch (error) {
