@@ -10,8 +10,8 @@ See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the design, data model and tra
 
 | Role | Email | Password |
 |---|---|---|
-| Fan | TODO | TODO |
-| Admin | TODO | TODO |
+| Fan | rahul.sharma@krickbuzz.com | Rahul@12345 |
+| Admin | cricket.admin@example.com | qw12er45 |
 
 These accounts exist only for review. Their passwords are used nowhere else.
 
