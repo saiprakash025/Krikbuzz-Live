@@ -120,13 +120,132 @@ Admin simulation needs a match with no balls. Use **Admin Practice Match**, not 
 
 ## AI usage log
 
-| Date (2026) | Tool | Used for |
-|---|---|---|
-| TODO | TODO: other tools, such as GitHub Copilot | TODO |
-| 26 December | Claude | Code review against the brief and deployment guidance |
-| 26 December | Claude | Wrote static serving, commentary reuse, player statistics, history retention, per-user rate limits, practice match, leaderboard refresh and prediction form changes |
-| 26 December | Claude | Fixed reused commentary naming wrong overs and balls |
-| 26 December | Claude | Drafted this README and ARCHITECTURE.md |
+### Project: krickbuzz-live
+
+**Development period:** 22 December 2026 – 26 December 2026
+**Purpose:** AccioJob India AI Open – Full Stack Developer (Build)
+
+### 1. AI Tools Used
+
+| Tool | Role in the project |
+|---|---|
+| GitHub Copilot | AI-assisted development in VS Code, implementation planning, code suggestions, and coding support through Agent mode. |
+| ChatGPT (OpenAI) | Requirement analysis, architecture planning, Copilot prompts, implementation guidance, code review, debugging, patch preparation, and documentation. |
+| Claude (Anthropic) | Code review, feature code, bug fixes, README and ARCHITECTURE drafting, deployment and testing help. |
+| Google Gemini API | Integration into the application for AI-generated cricket commentary, Ask Match, and chat moderation. |
+
+### 2. Daily AI Usage Record
+
+#### 22 December 2026 – Project Planning and Initial Setup
+
+**GitHub Copilot**
+- Used as the planned AI coding assistant for the project.
+- Prepared an Agent-mode implementation workflow for project initialization.
+- Planned the JavaScript-based React, Vite, Node.js, and Express architecture.
+
+**ChatGPT**
+- Analysed the project requirements and mandatory API contract.
+- Helped define the frontend/backend structure and implementation phases.
+- Prepared detailed instructions for Copilot, including project setup, documentation, security considerations, and Git workflow.
+- Discussed the intended Gemini API integration.
+
+**Outcome:** Established the development approach and phased implementation plan.
+
+#### 23 December 2026 – Backend Development and Match APIs
+
+**GitHub Copilot**
+- Assisted with implementation through the phased coding workflow.
+- Worked on the backend development stages.
+- Phase 2 was committed to Git.
+- Prepared for Phase 3 implementation covering match APIs and ball-history retrieval.
+
+**ChatGPT**
+- Prepared the Phase 3 implementation instructions for Copilot.
+- Helped define the match listing endpoint and ball-history endpoint with sequence-based retrieval.
+- Reviewed implementation requirements and discussed security and verification.
+
+**Outcome:** Phase 2 was committed, and work progressed towards the match API functionality.
+
+#### 24 December 2026 – Predictions and Leaderboard
+
+**GitHub Copilot**
+- Used for the Phase 5 Predictions and Leaderboard implementation workflow.
+- Assisted with implementation planning for prediction submission, over locking, prediction scoring, and leaderboard functionality.
+
+**ChatGPT**
+- Prepared detailed Copilot instructions for Phase 5.
+- Reviewed an implementation-plan issue and identified concurrency concerns.
+- Recommended transaction-based coordination for prediction cutoff handling.
+- Emphasised race-condition prevention, preservation of ball sequence information, and concurrency testing.
+
+**Outcome:** Improved the implementation approach for reliable prediction locking and scoring.
+
+#### 25 December 2026 – Continued Project Development
+
+Development continued as part of the project's phased implementation process.
+
+The available development record does not contain sufficiently detailed, date-specific information to attribute particular coding tasks, AI prompts, or test results to this date. No specific completion claims are made for this entry.
+
+#### 26 December 2026 – Integration Review, Scoring Improvements and Deployment Preparation
+
+**GitHub Copilot**
+- Continued to be used as the AI-assisted development tool within the project workflow.
+
+**ChatGPT**
+- Reviewed the consolidated project source archive.
+- Examined the implementation against the competition requirements.
+- Identified issues involving live ball history, frontend reconciliation, commentary processing, simulator behaviour, and testing coverage.
+- Helped prepare implementation and regression-testing instructions.
+- Prepared the M2 scoring improvements covering wides, no-balls, byes, leg-byes, legal deliveries, overs, and run-rate calculations.
+- Reviewed deployment requirements and the suitability of a single Render web service for the frontend, backend, and WebSocket functionality.
+
+**Claude**
+- Reviewed the code against the brief and gave deployment guidance.
+- Wrote static serving, commentary reuse, player statistics, history retention, per-user rate limits, the practice match, leaderboard refresh and prediction form changes.
+- Fixed reused commentary naming wrong overs and balls.
+- Drafted the README and ARCHITECTURE.md, and helped with live-link testing.
+
+**Outcome:** Completed a consolidated review, applied the M2 scoring patch locally, and identified remaining verification and deployment work.
+
+### 3. AI Integration Within the Application
+
+#### Google Gemini API
+
+Gemini is used as an application-level AI service for:
+
+1. **AI Match Commentary:** Generates short commentary based on cricket match events.
+2. **Ask Match:** Allows users to ask questions about match information.
+3. **Chat Moderation:** Assists in evaluating chat messages before they are accepted.
+
+The application uses asynchronous processing and fallback handling for AI-dependent operations where implemented.
+
+### 4. Human Oversight and Validation
+
+AI-generated code, suggestions, and responses were treated as assistance rather than automatically trusted results.
+
+The developer was responsible for:
+
+- Reviewing generated code and proposed changes.
+- Making implementation and architecture decisions.
+- Integrating the changes into the project.
+- Maintaining Git history and project documentation.
+- Verifying application behaviour and test results.
+- Protecting credentials, API keys, and database information.
+
+### 5. Limitations and Responsible AI Usage
+
+- AI-generated code can contain bugs and requires review.
+- Gemini responses may be delayed, unavailable, or inaccurate.
+- Match-related answers should be grounded in stored match information.
+- AI moderation may produce incorrect classifications.
+- API quotas and availability can affect AI-powered features.
+- Credentials and sensitive configuration must never be exposed in source code or public logs.
+
+### 6. Summary
+
+The project used GitHub Copilot, ChatGPT and Claude as development assistants, while Google Gemini API provides selected AI-powered features within the application.
+
+These tools supported planning, coding, debugging, reviewing, and AI feature integration. Final implementation decisions, responsibility for correctness, and project verification remained with the developer.
 
 ## Secrets
 
