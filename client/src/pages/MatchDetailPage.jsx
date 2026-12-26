@@ -9,6 +9,7 @@ import {
   LeaderboardPreview,
   PredictionPanel
 } from "../components/MatchPanels.jsx";
+import InningsSummary from "../components/InningsSummary.jsx";
 import { ErrorState, LoadingState, PageHeading } from "../components/Shared.jsx";
 import useLiveMatch from "../hooks/useLiveMatch.js";
 
@@ -170,6 +171,7 @@ export default function MatchDetailPage() {
         <div className="space-y-5">
           <PredictionPanel matchId={id} latestEvent={latestEvent} />
           <LeaderboardPreview matchId={id} />
+          <InningsSummary matchId={id} innings={latestEvent?.data.innings} />
         </div>
       </div>
       <div className="mt-5 grid gap-5 xl:grid-cols-2">

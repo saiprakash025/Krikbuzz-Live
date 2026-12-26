@@ -71,6 +71,7 @@ describe("prediction API", () => {
     const fan = await createUser("prediction-fan@example.com");
     const admin = await createUser("prediction-admin@example.com", "admin");
     const body = predictionBody(1, 5, "6-10");
+    await appendBallEvent(match.id, ballData(1, 4, 1, 1));
 
     const unauthenticated = await request(app)
       .post(`/api/matches/${match.id}/predictions`)
@@ -136,6 +137,46 @@ describe("prediction API", () => {
     expect(response.body.error.code).toBe("PREDICTION_CLOSED");
   });
 
+  test("accepts only the next over", async () => {
+    const match = await Match.create({ name: "Test Match", status: "live" });
+    const user = await createUser("next-over@example.com");
+    await appendBallEvent(match.id, ballData(1, 5, 1, 1));
+
+    const current = await sendPrediction(match, user, predictionBody(1, 5, "0-5"));
+    const later = await sendPrediction(match, user, predictionBody(1, 12, "0-5"));
+    const next = await sendPrediction(match, user, predictionBody(1, 6, "0-5"));
+
+    expect(current.body.error.code).toBe("PREDICTION_CLOSED");
+    expect(later.status).toBe(409);
+    expect(later.body.error.code).toBe("PREDICTION_NOT_OPEN");
+    expect(later.body.error.message).toContain("innings 1, over 6");
+    expect(next.status).toBe(201);
+  });
+
+  test.each([
+    ["over 20", [{ innings: 1, over: 20, ball: 1, runs: 1, wicket: false }]],
+    [
+      "the tenth wicket",
+      Array.from({ length: 10 }, (_unused, index) => ({
+        innings: 1,
+        over: Math.floor(index / 6) + 1,
+        ball: (index % 6) + 1,
+        runs: 0,
+        wicket: true
+      }))
+    ]
+  ])("opens the next innings after %s", async (_description, balls) => {
+    const match = await Match.create({ name: "Test Match", status: "live" });
+    const user = await createUser("next-innings@example.com");
+    for (const ball of balls) {
+      await appendBallEvent(match.id, ball);
+    }
+
+    const response = await sendPrediction(match, user, predictionBody(2, 1, "0-5"));
+
+    expect(response.status).toBe(201);
+  });
+
   test("scores exact and non-adjacent buckets, excludes pending predictions, and uses competition ranks", async () => {
     const match = await Match.create({ name: "Test Match", status: "live" });
     const users = await Promise.all([
@@ -146,13 +187,13 @@ describe("prediction API", () => {
     ]);
 
     await sendPrediction(match, users[0], predictionBody(1, 1, "0-5"));
-    await sendPrediction(match, users[1], predictionBody(1, 2, "6-10"));
     await sendPrediction(match, users[2], predictionBody(1, 1, "11+"));
-    await sendPrediction(match, users[3], predictionBody(1, 3, "0-5"));
 
     await appendBallEvent(match.id, ballData(1, 1, 1, 2));
+    await sendPrediction(match, users[1], predictionBody(1, 2, "6-10"));
     await appendBallEvent(match.id, ballData(1, 1, 2, 3));
     await appendBallEvent(match.id, ballData(1, 2, 1, 6));
+    await sendPrediction(match, users[3], predictionBody(1, 3, "0-5"));
     await appendBallEvent(match.id, ballData(1, 3, 1, 4));
 
     const response = await request(app).get(
@@ -235,14 +276,15 @@ describe("prediction API", () => {
     const completedInningsUser = await createUser("innings-done@example.com");
     const pendingUser = await createUser("innings-pending@example.com");
 
+    await appendBallEvent(match.id, ballData(1, 3, 1, 1));
     await sendPrediction(
       match,
       completedInningsUser,
       predictionBody(1, 4, "0-5")
     );
-    await sendPrediction(match, pendingUser, predictionBody(2, 2, "0-5"));
     await appendBallEvent(match.id, ballData(1, 4, 1, 3));
     await appendBallEvent(match.id, ballData(2, 1, 1, 1));
+    await sendPrediction(match, pendingUser, predictionBody(2, 2, "0-5"));
     await appendBallEvent(match.id, ballData(2, 2, 1, 4));
 
     const leaderboard = await request(app).get(

@@ -73,6 +73,9 @@ Passwords are bcrypt-hashed. JWTs are signed on the server, and the user and rol
 
 ## Trade-offs
 
+The innings summary computes its highlights in code. Gemini only words a short recap, which is discarded if it contains a number that is not in those facts. Summaries are cached in memory, so fans share one AI call.
+
+
 | Choice | Gain | Cost |
 |---|---|---|
 | One process with an in-memory hub | Simple, fast fan-out | Cannot run 2 instances; a restart drops connections |

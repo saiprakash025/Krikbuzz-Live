@@ -406,21 +406,20 @@ describe("administrator match simulation", () => {
     const pendingPredictor = await createUser("simulation-pending@example.com");
 
     const prediction = await submitPrediction(match, predictor, 1, 1, "6-10");
-    const pendingPrediction = await submitPrediction(
-      match,
-      pendingPredictor,
-      1,
-      2,
-      "0-5"
-    );
     expect(prediction.status).toBe(201);
-    expect(pendingPrediction.status).toBe(201);
 
     const response = await simulate(app, match, admin, [
       ballData(1, 1, 4),
       ballData(1, 2, 3),
       ballData(2, 1, 1)
     ]);
+    const pendingPrediction = await submitPrediction(
+      match,
+      pendingPredictor,
+      1,
+      3,
+      "0-5"
+    );
     const afterCutoff = await submitPrediction(
       match,
       pendingPredictor,
@@ -433,6 +432,7 @@ describe("administrator match simulation", () => {
     );
 
     expect(response.status).toBe(201);
+    expect(pendingPrediction.status).toBe(201);
     expect(afterCutoff.status).toBe(409);
     expect(afterCutoff.body.error.code).toBe("PREDICTION_CLOSED");
     expect(leaderboard.status).toBe(200);

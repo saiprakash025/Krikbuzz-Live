@@ -22,8 +22,8 @@ const predictionBuckets = ["0-5", "6-10", "11+"];
 
 export function PredictionPanel({ matchId, latestEvent }) {
   const { isAuthenticated } = useAuth();
-  const [innings, setInnings] = useState("");
-  const [over, setOver] = useState("");
+  const [innings, setInnings] = useState("1");
+  const [over, setOver] = useState("1");
   const [bucket, setBucket] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -68,7 +68,9 @@ export function PredictionPanel({ matchId, latestEvent }) {
     } catch (requestError) {
       const code = requestError.response?.data?.error?.code;
       if (code === "PREDICTION_CLOSED") {
-        setError("That target over has already started. Choose an over with no recorded events.");
+        setError("That over has already started. Predict the next over.");
+      } else if (code === "PREDICTION_NOT_OPEN") {
+        setError(`${requestError.response.data.error.message}.`);
       } else if (code === "PREDICTION_EXISTS") {
         setError("You already submitted a prediction for this innings and over.");
       } else {
@@ -93,10 +95,10 @@ export function PredictionPanel({ matchId, latestEvent }) {
           Latest recorded event: innings {latestEvent.data.innings}, over {latestEvent.data.over},
           {" "}ball {latestEvent.data.ball}, {latestEvent.data.runs} runs
           {latestEvent.data.wicket ? ", wicket recorded" : ""}.
-          {" "}Select the target innings and over; the next over is not assumed.
+          {" "}Only the next over is open for predictions.
         </p>
       ) : (
-        <p className="context-note">No ball events are recorded yet. Select the target innings and over.</p>
+        <p className="context-note">No ball events are recorded yet. Predictions are open for innings 1, over 1.</p>
       )}
       {!isAuthenticated ? (
         <AuthPrompt>Sign in to submit a prediction.</AuthPrompt>
@@ -382,6 +384,20 @@ export function AskPanel({ matchId }) {
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
 
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const [listening, setListening] = useState(false);
+
+  function listen() {
+    const recognition = new Recognition();
+    recognition.lang = "en-IN";
+    recognition.onresult = (event) => setQuestion(event.results[0][0].transcript);
+    recognition.onerror = () => setError("Voice input failed. Check microphone access or type instead.");
+    recognition.onend = () => setListening(false);
+    setError("");
+    setListening(true);
+    recognition.start();
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     const trimmed = question.trim();
@@ -426,6 +442,11 @@ export function AskPanel({ matchId }) {
           />
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] text-white/40">{question.length}/1000</span>
+            {Recognition ? (
+              <button className="button-primary ml-auto" disabled={listening || asking} onClick={listen} type="button">
+                {listening ? "Listening..." : "Speak"}
+              </button>
+            ) : null}
             <button className="button-primary" disabled={asking} type="submit">
               {asking ? "Thinking..." : "Ask question"}
             </button>

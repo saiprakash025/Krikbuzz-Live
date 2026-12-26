@@ -261,6 +261,7 @@ The project requirements for these features are a public match `demo` that stays
   - Require positive safe-integer `innings` and `over`; do not impose cricket-format-specific upper bounds. Reject unknown body fields and buckets outside the exact allowlist.
   - Permit one immutable prediction per user, match, innings, and over. Reject a duplicate with HTTP 409.
   - Reject a prediction if any ball event already exists for that match, innings, and over (HTTP 409).
+  - Accept only the next over (HTTP 409 `PREDICTION_NOT_OPEN` otherwise): innings 1, over 1 before any ball; over 1 of the next innings after over 20 has started or 10 wickets have fallen; else the over after the latest ball.
   - Return HTTP 201 with this shape:
 
     ```json

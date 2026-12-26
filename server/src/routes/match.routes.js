@@ -9,6 +9,7 @@ import {
   getMatchLeaderboard,
   submitPrediction
 } from "../controllers/prediction.controller.js";
+import { getInningsSummary } from "../controllers/summary.controller.js";
 import { simulateMatch } from "../controllers/simulation.controller.js";
 import authenticate from "../middleware/auth.middleware.js";
 import authorize from "../middleware/authorize.middleware.js";
@@ -32,6 +33,13 @@ import { predictionBodySchema } from "../validators/prediction.validators.js";
 import { simulationBodySchema } from "../validators/simulation.validators.js";
 
 const router = Router();
+
+router.get(
+  "/:id/innings-summary",
+  validate(matchIdParamsSchema, "params"),
+  resolveMatchParam,
+  getInningsSummary
+);
 
 router.get("/", listMatches);
 router.get(

@@ -137,3 +137,12 @@ export async function generateBallCommentary(apiKey, ballData) {
   }
   return sentence;
 }
+
+export async function writeInningsSummary(apiKey, facts) {
+  const text = await generateText(
+    apiKey,
+    "Write at most two short sentences summarising this finished cricket innings. Use only the supplied facts. Write numbers as digits and do not calculate new ones. Do not invent teams, players, results or events. Return plain text only. Facts: " +
+      JSON.stringify(facts)
+  );
+  return text.replace(/\s+/g, " ").trim();
+}

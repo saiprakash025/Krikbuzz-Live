@@ -15,6 +15,8 @@ See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the design, data model and tra
 
 These accounts exist only for review. Their passwords are used nowhere else.
 
+To try the admin feature, log in as admin and simulate balls on **Admin Practice Match**. A match can be simulated only once; if it is already used, restarting the server creates a fresh one.
+
 ## Tech stack
 
 React, Vite and Tailwind CSS; Node.js, Express, `ws`, Mongoose; MongoDB Atlas; Google Gemini (`gemini-3.5-flash-lite`); JWT and bcrypt. Hosted on Render.
@@ -67,7 +69,7 @@ npm test --workspace server -- unit    # unit tests only; no database needed
 npm run build                          # client production build
 ```
 
-Last full run (26 December 2026): all 191 tests passed.
+Last full run (26 December 2026): all 194 tests passed. The innings summary and voice Ask were added after this run.
 
 ## Deployment
 
@@ -93,6 +95,7 @@ One Render web service serves the client, API and WebSockets.
 | `GET /api/matches/:id/chat` | Public |
 | `POST /api/matches/:id/chat`, `POST /api/matches/:id/ask` | Signed in |
 | `POST /api/matches/:id/simulate` | Admin |
+| `GET /api/matches/:id/innings-summary` | Public |
 
 Admin simulation needs a match with no balls. Use **Admin Practice Match**, not `demo`. Details are in [API_CONTRACT.md](./docs/API_CONTRACT.md).
 
@@ -103,13 +106,15 @@ Admin simulation needs a match with no balls. Use **Admin Practice Match**, not 
 | M1 Auth and roles | Done |
 | M2 Sequenced live feed and scorecard | Done, for the latest 4 innings |
 | M3 WebSocket fan-out and replay | Done; in one 50-client test |
-| M4 Predictions and leaderboard | Mostly done: any over that has not started is accepted, not only the next one |
+| M4 Predictions and leaderboard | Done: only the next over is accepted |
 | M5 Chat, rate limit, AI moderation | Implemented; verify on the live link |
 | M6 AI commentary | Done: each ball is queued for a line without delaying the feed; AI lines are reused per outcome, with template text as fallback |
 | M6 Ask the match | Implemented: totals are computed in code; answer wording is not verified automatically |
 | M7 Responsive UI and states | Done: responsive layout, loading, empty and error states, keyboard and screen-reader basics
-| G1 Redis scaling, G2 innings summary | Not built |
-| Bonus features | Not built |
+| G1 Redis scaling | Not built |
+| G2 AI innings summary | Implemented, not yet tested: 3 highlights computed from stored balls, short AI text with a template fallback |
+| Bonus: voice Ask | Implemented, not yet tested: speak a question in browsers that support speech recognition, then press Ask |
+| Bonus: push notifications, offline PWA | Not built |
 
 ## Demo behaviour
 
@@ -207,6 +212,12 @@ The available development record does not contain sufficiently detailed, date-sp
 
 **Outcome:** Completed a consolidated review, applied the M2 scoring patch locally, and identified remaining verification and deployment work.
 
+#### 26 December 2026 – Next-over rule, innings summary and voice Ask
+
+**Claude**
+- Restricted predictions to the next over, with tests.
+- Wrote the innings summary and voice input for Ask. These two have not been tested yet.
+
 ### 3. AI Integration Within the Application
 
 #### Google Gemini API
@@ -216,6 +227,7 @@ Gemini is used as an application-level AI service for:
 1. **AI Match Commentary:** Generates short commentary based on cricket match events.
 2. **Ask Match:** Allows users to ask questions about match information.
 3. **Chat Moderation:** Assists in evaluating chat messages before they are accepted.
+4. **Innings Summary:** Words a short recap from facts computed in code.
 
 The application uses asynchronous processing and fallback handling for AI-dependent operations where implemented.
 

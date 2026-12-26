@@ -8,6 +8,32 @@ import { bucketForRuns, pointsForPrediction } from "../utils/scoring.js";
 
 export { pointsForPrediction };
 
+const OVERS_PER_INNINGS = 20;
+const WICKETS_PER_INNINGS = 10;
+
+// The only over open for predictions: the one after the latest recorded ball.
+async function findNextOver(matchId, session) {
+  const latest = await BallEvent.findOne({ matchId })
+    .sort({ seq: -1 })
+    .select("data.innings data.over")
+    .session(session)
+    .lean();
+  if (!latest) {
+    return { innings: 1, over: 1 };
+  }
+
+  const { innings, over } = latest.data;
+  const wickets = await BallEvent.countDocuments({
+    matchId,
+    "data.innings": innings,
+    "data.wicket": true
+  }).session(session);
+
+  return over >= OVERS_PER_INNINGS || wickets >= WICKETS_PER_INNINGS
+    ? { innings: innings + 1, over: 1 }
+    : { innings, over: over + 1 };
+}
+
 function publicPrediction(prediction, publicMatchId) {
   return {
     id: String(prediction._id),
@@ -102,6 +128,15 @@ export async function submitPrediction(
           409,
           "PREDICTION_CLOSED",
           "Predictions for this over are closed"
+        );
+      }
+
+      const nextOver = await findNextOver(matchId, session);
+      if (body.innings !== nextOver.innings || body.over !== nextOver.over) {
+        throw new AppError(
+          409,
+          "PREDICTION_NOT_OPEN",
+          `Predictions are open only for innings ${nextOver.innings}, over ${nextOver.over}`
         );
       }
 

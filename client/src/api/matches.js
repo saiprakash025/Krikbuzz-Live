@@ -38,3 +38,10 @@ export async function simulateMatch(matchId, events) {
   );
   return response.data.simulation;
 }
+
+export async function getInningsSummary(matchId) {
+  const response = await api.get(
+    `/matches/${encodeURIComponent(matchId)}/innings-summary`
+  );
+  return response.data.summary;
+}
