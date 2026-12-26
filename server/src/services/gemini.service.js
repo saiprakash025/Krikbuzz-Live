@@ -126,7 +126,7 @@ export function answerMatchQuestion(apiKey, question, matchContext) {
 export async function generateBallCommentary(apiKey, ballData) {
   const text = await generateText(
     apiKey,
-    "Write exactly one short sentence of cricket commentary for the single delivery below. Use only these fields: innings, over, ball, runs, extraType, extraRuns, wicket. `runs` is total team runs and `extraRuns` is the portion not credited to the batter. Mention an extra only when extraType is not none. Do not mention or invent players, teams, totals, shot types, field positions, dismissal methods or earlier events. Return plain text only. Delivery: " +
+    "Write exactly one short sentence of cricket commentary for this delivery outcome. `runs` is total team runs, `extraRuns` is the part not credited to the batter, and an extra is mentioned only when extraType is not none. The same line is reused on many deliveries, so never mention the innings, the over, the ball number, the score or totals. Do not invent players, teams, shot types, field positions, dismissal methods or earlier events. Return plain text only. Outcome: " +
       JSON.stringify(ballData)
   );
 
