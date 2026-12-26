@@ -105,7 +105,7 @@ Admin simulation needs a match with no balls. Use **Admin Practice Match**, not 
 | M3 WebSocket fan-out and replay | Done; in one 50-client test |
 | M4 Predictions and leaderboard | Mostly done: any over that has not started is accepted, not only the next one |
 | M5 Chat, rate limit, AI moderation | Implemented; verify on the live link |
-| M6 AI commentary | Partial: AI lines are reused per outcome, with template text until one exists |
+| M6 AI commentary | Done: each ball is queued for a line without delaying the feed; AI lines are reused per outcome, with template text as fallback |
 | M6 Ask the match | Implemented: totals are computed in code; answer wording is not verified automatically |
 | M7 Responsive UI and states | Done: responsive layout, loading, empty and error states, keyboard and screen-reader basics
 | G1 Redis scaling, G2 innings summary | Not built |
